@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.testTag
 import com.example.taikoban.R
 import com.example.taikoban.objects.DifficultyLevel
 import com.example.taikoban.objects.DifficultyLevel.Companion.icon
@@ -103,7 +104,7 @@ fun TaikoCard(
 
         if(visibleScore.value){
             LazyColumn(
-                modifier = Modifier.height(256.dp)
+                modifier = Modifier.height(256.dp).testTag("scoreEntries")
             ){
                 items(
                     scoreBoardEntries

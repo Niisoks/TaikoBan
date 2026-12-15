@@ -80,8 +80,8 @@ class SubmitScoreUiTest {
         // Back on the song list: open Gurenge's card and find the new entry.
         rule.onNodeWithTag("songList").performScrollToNode(hasText("Gurenge"))
         rule.onAllNodesWithText("Gurenge").onFirst().performClick()
-        rule.onNodeWithTag("songList").performScrollToNode(hasText("987654"))
-        rule.onAllNodesWithText("987654").onFirst().assertIsDisplayed()
-        rule.onAllNodesWithText("You").onFirst().assertExists()
+        rule.onNodeWithTag("scoreEntries", useUnmergedTree = true).performScrollToNode(hasText("987654"))
+        rule.onAllNodesWithText("987654", useUnmergedTree = true).onFirst().assertIsDisplayed()
+        rule.onAllNodesWithText("You", useUnmergedTree = true).onFirst().assertExists()
     }
 }

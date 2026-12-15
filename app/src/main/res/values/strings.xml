@@ -46,4 +46,12 @@
     <string name="problemDfc">A Donderful Combo can\'t have any Ok or Bad notes</string>
     <string name="problemFc">A Full Combo can\'t have any Bad notes</string>
     <string name="problemCombo">Max combo can\'t be more than Good + Ok</string>
+    <string name="photo">Results photo</string>
+    <string name="takePhoto">Camera</string>
+    <string name="pickPhoto">Gallery</string>
+    <string name="photoHint">Take or pick a photo of the results screen to fill in the numbers.</string>
+    <string name="photoReading">Reading photo…</string>
+    <string name="photoRecognised">%1$s: filled %2$d of %3$d numbers. Check the highlighted fields.</string>
+    <string name="photoNotRecognised">Couldn\'t find a results screen in this photo. Enter the numbers by hand.</string>
+    <string name="photoFailed">Couldn\'t read the photo: %1$s</string>
 </resources>

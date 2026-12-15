@@ -1,6 +1,31 @@
 package com.example.taikoban.screens
 
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import com.example.taikoban.ocr.OcrField
+import com.example.taikoban.ocr.OcrResult
+import com.example.taikoban.ocr.ScoreImageReader
+import com.example.taikoban.viewModels.PhotoStatus
+import com.example.taikoban.viewModels.valueOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -72,6 +97,22 @@ fun SubmitScoreScreen(
     val songs = scoreBoardViewModel.scoreBoard.value.map { it.song }
     val problems = form.problems()
 
+    val context = LocalContext.current
+    var photoUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var pendingCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    fun readPhoto(uri: Uri) {
+        photoUri = uri
+        val reader = ScoreImageReader.get(context)
+        formViewModel.readPhoto { reader.read(uri) }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val uri = pendingCameraUri
+        if (saved && uri != null) readPhoto(uri)
+    }
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) readPhoto(uri)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -85,6 +126,20 @@ fun SubmitScoreScreen(
             }
             TaikoText(stringResource(R.string.submitScore), fontSize = 24.sp, outlineSize = 12f)
         }
+
+        // --- Photo (OCR fills the numbers below) ---
+        PhotoSection(
+            status = formViewModel.photoStatus,
+            photoUri = photoUri,
+            onCamera = {
+                val uri = newPhotoUri(context)
+                pendingCameraUri = uri
+                cameraLauncher.launch(uri)
+            },
+            onGallery = {
+                galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+        )
 
         // --- Song ---
         SectionLabel(R.string.song)
@@ -154,28 +209,21 @@ fun SubmitScoreScreen(
             }
         }
 
-        // --- Numbers ---
-        NumberField(R.string.points, form.points, "pointsField", Modifier.fillMaxWidth()) { v ->
-            formViewModel.update { it.copy(points = v) }
+        // --- Numbers (highlighted while they hold an unedited value read from the photo) ---
+        @Composable
+        fun Number(field: OcrField, @StringRes label: Int, tag: String, modifier: Modifier) =
+            NumberField(label, form.valueOf(field), tag, field in formViewModel.fromPhoto, modifier) { v ->
+                formViewModel.setNumber(field, v)
+            }
+        Number(OcrField.POINTS, R.string.points, "pointsField", Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Number(OcrField.GOOD, R.string.good, "goodField", Modifier.weight(1f))
+            Number(OcrField.OK, R.string.ok, "okField", Modifier.weight(1f))
+            Number(OcrField.BAD, R.string.bad, "badField", Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField(R.string.good, form.good, "goodField", Modifier.weight(1f)) { v ->
-                formViewModel.update { it.copy(good = v) }
-            }
-            NumberField(R.string.ok, form.ok, "okField", Modifier.weight(1f)) { v ->
-                formViewModel.update { it.copy(ok = v) }
-            }
-            NumberField(R.string.bad, form.bad, "badField", Modifier.weight(1f)) { v ->
-                formViewModel.update { it.copy(bad = v) }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField(R.string.maxCombo, form.combo, "comboField", Modifier.weight(1f)) { v ->
-                formViewModel.update { it.copy(combo = v) }
-            }
-            NumberField(R.string.drumRoll, form.drumRoll, "drumRollField", Modifier.weight(1f)) { v ->
-                formViewModel.update { it.copy(drumRoll = v) }
-            }
+            Number(OcrField.COMBO, R.string.maxCombo, "comboField", Modifier.weight(1f))
+            Number(OcrField.DRUM_ROLL, R.string.drumRoll, "drumRollField", Modifier.weight(1f))
         }
 
         // --- Problems + submit ---
@@ -277,6 +325,7 @@ private fun NumberField(
     @StringRes label: Int,
     value: String,
     tag: String,
+    fromPhoto: Boolean,
     modifier: Modifier,
     onChange: (String) -> Unit
 ) {
@@ -286,8 +335,59 @@ private fun NumberField(
         label = { Text(stringResource(label), maxLines = 1) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = modifier.testTag(tag)
+        colors = TextFieldDefaults.outlinedTextFieldColors(
+            containerColor = if (fromPhoto) FromPhotoColor else Color.Transparent
+        ),
+        modifier = modifier.testTag(if (fromPhoto) "${tag}_fromPhoto" else tag)
     )
+}
+
+private val FromPhotoColor = Color(0xFFFFF3C4)
+
+/** Camera / gallery buttons, thumbnail and what the OCR found. */
+@Composable
+private fun PhotoSection(status: PhotoStatus, photoUri: Uri?, onCamera: () -> Unit, onGallery: () -> Unit) {
+    val context = LocalContext.current
+    val thumbnail by produceState<ImageBitmap?>(null, photoUri) {
+        value = photoUri?.let { uri -> withContext(Dispatchers.IO) { loadThumbnail(context, uri) } }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel(R.string.photo)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = onCamera, modifier = Modifier.testTag("takePhoto")) { Text(stringResource(R.string.takePhoto)) }
+            OutlinedButton(onClick = onGallery, modifier = Modifier.testTag("pickPhoto")) { Text(stringResource(R.string.pickPhoto)) }
+            thumbnail?.let {
+                Image(it, contentDescription = null, modifier = Modifier
+                    .size(width = 96.dp, height = 54.dp)
+                    .clip(RoundedCornerShape(6.dp)))
+            }
+        }
+        val message = when (status) {
+            PhotoStatus.None -> stringResource(R.string.photoHint)
+            PhotoStatus.Reading -> stringResource(R.string.photoReading)
+            is PhotoStatus.Done -> when (val r = status.result) {
+                is OcrResult.Recognised -> stringResource(R.string.photoRecognised, r.gameName, status.filled, r.readings.size)
+                is OcrResult.NotRecognised -> stringResource(R.string.photoNotRecognised)
+                is OcrResult.Failed -> stringResource(R.string.photoFailed, r.message)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (status == PhotoStatus.Reading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            Text(message, fontSize = 13.sp, color = Color.DarkGray, modifier = Modifier.testTag("photoStatus"))
+        }
+    }
+}
+
+private fun loadThumbnail(context: Context, uri: Uri): ImageBitmap? = runCatching {
+    val opts = BitmapFactory.Options().apply { inSampleSize = 8 }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }?.asImageBitmap()
+}.getOrNull()
+
+/** A fresh cache file + FileProvider URI for the camera app to write into. */
+private fun newPhotoUri(context: Context): Uri {
+    val dir = File(context.cacheDir, "photos").apply { mkdirs() }
+    val file = File(dir, "results_${System.currentTimeMillis()}.jpg")
+    return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 }
 
 @Composable

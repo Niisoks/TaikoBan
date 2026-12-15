@@ -31,3 +31,6 @@ google-services.json
 
 # Claude Code
 CLAUDE.md
+
+# OCR test photos (other people's images, kept local only)
+app/src/androidTest/assets/ocr-samples/
