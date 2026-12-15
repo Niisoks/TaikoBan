@@ -5,10 +5,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,7 +25,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.example.taikoban.ui.NavLocation
 import com.example.taikoban.ui.common.TaikoCard
 import com.example.taikoban.ui.common.isScrollingDown
 import com.example.taikoban.ui.filterRow.FilterList
@@ -46,7 +44,8 @@ fun SongListScreen(navController: NavController, viewModel: LocalScoreBoardViewM
 
     val firstVisibleGenre by remember {
         derivedStateOf {
-            list[verticalState.firstVisibleItemIndex].song.genre
+            viewModel.filteredScoreBoard.value
+                .getOrNull(verticalState.firstVisibleItemIndex)?.song?.genre
         }
     }
 
@@ -59,10 +58,7 @@ fun SongListScreen(navController: NavController, viewModel: LocalScoreBoardViewM
         }
     }
     LaunchedEffect(key1 = firstVisibleGenre) {
-        coroutine.launch {
-            viewModel.currentGenre.value = firstVisibleGenre
-            navController.navigate(NavLocation.SCOREBOARD.route)
-        }
+        firstVisibleGenre?.let { viewModel.currentGenre.value = it }
     }
 
     Box() {
@@ -70,13 +66,13 @@ fun SongListScreen(navController: NavController, viewModel: LocalScoreBoardViewM
             Modifier
                 .fillMaxSize(),
             state = verticalState,
+            // Top padding keeps the first card clear of the genre bar. Using padding instead of a
+            // spacer item keeps LazyColumn indices identical to indices in `list`.
+            contentPadding = PaddingValues(top = 60.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             flingBehavior = snapBehavior
         ) {
-            item{
-                Spacer(modifier = Modifier.padding(26.dp))
-            }
             items(
                 items = list,
                 key = { it.song.uid }

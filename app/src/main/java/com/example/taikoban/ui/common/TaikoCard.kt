@@ -295,7 +295,8 @@ fun getHighestScores(scoreBoardEntries: MutableList<ScoreBoardEntry>): SongDiffi
         val difficulty = entry.score.difficultyLevel
         val passStatus = entry.score.passStatus
 
-        if (highestScores[difficulty] == null || passStatus > highestScores[difficulty]!!) {
+        // PassStatus is declared best-first (DONDER_FULL_COMBO .. FAIL), so a lower ordinal is better.
+        if (highestScores[difficulty] == null || passStatus < highestScores[difficulty]!!) {
             highestScores[difficulty] = passStatus
         }
     }

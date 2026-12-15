@@ -18,6 +18,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.taikoban.screens.SongListScreen
+import com.example.taikoban.screens.SongScoreboardScreen
 import com.example.taikoban.ui.NavLocation
 import com.example.taikoban.ui.common.NoticeDialog
 import com.example.taikoban.viewModels.LocalScoreBoardViewModel
@@ -38,7 +39,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     NavHost(navController = navController, startDestination = NavLocation.SONG_LIST.route){
                         composable(NavLocation.SONG_LIST.route){ SongListScreen(navController, viewModel) }
-                        composable(NavLocation.SCOREBOARD.route){ SongListScreen(navController, viewModel) }
+                        composable(NavLocation.SCOREBOARD.route){ SongScoreboardScreen(navController, viewModel) }
                     }
                 }
 //            }
