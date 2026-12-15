@@ -1,5 +1,6 @@
 package com.example.taikoban.ui.difficulty
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,9 +42,15 @@ fun DifficultyButton(
     modifier: Modifier = Modifier,
     difficulty: Int = 3,
     difficultyLevel: DifficultyLevel = DifficultyLevel.EASY,
-    passStatus: PassStatus = PassStatus.FAIL
+    passStatus: PassStatus = PassStatus.FAIL,
+    selected: Boolean = false,
+    onClick: () -> Unit = {}
 ){
-    Card(onClick = {}, modifier) {
+    Card(
+        onClick = onClick,
+        modifier = modifier,
+        border = if (selected) BorderStroke(3.dp, Color.Black) else null
+    ) {
         Column(
             modifier = Modifier
                 .background(

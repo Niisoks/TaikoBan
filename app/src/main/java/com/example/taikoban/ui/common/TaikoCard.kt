@@ -58,7 +58,8 @@ fun TaikoCard(
     scoreBoardSong: ScoreBoardSong
     ){
     val visibleScore = remember{mutableStateOf(false)}
-    val scoreBoardEntries = remember{scoreBoardSong.scoreBoardEntries}
+    // Read straight from the parameter: caching it in remember{} hid newly submitted scores.
+    val scoreBoardEntries = scoreBoardSong.scoreBoardEntries
     Card(border = BorderStroke(3.dp, Color.Black.copy(alpha = 0.2f)),
         modifier = modifier,
         onClick = { visibleScore.value = !visibleScore.value },
