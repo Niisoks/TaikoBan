@@ -7,6 +7,8 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
 import android.util.Log
+import androidx.core.content.res.ResourcesCompat
+import com.example.taikoban.R
 import org.opencv.android.OpenCVLoader
 import org.opencv.android.Utils
 import org.opencv.core.Mat
@@ -16,7 +18,7 @@ import java.io.InputStream
 import kotlin.math.max
 
 /**
- * Entry point: reads a results-screen photo and returns which game it is and the numbers on it.
+ * Entry point: reads a results-screen photo and returns which game it is and what's on it.
  * Call off the main thread. Profiles are loaded once, on first use.
  */
 class ScoreImageReader(private val context: Context) {
@@ -26,22 +28,26 @@ class ScoreImageReader(private val context: Context) {
 
     private val locator by lazy { ScreenLocator() }
     private val digits by lazy { DigitReader() }
+    private val gameFont by lazy {
+        checkNotNull(ResourcesCompat.getFont(context, R.font.taikonotatujinofficial)) { "Taiko font failed to load" }
+    }
     private val profiles: List<GameProfile> by lazy {
         check(OpenCVLoader.initDebug()) { "OpenCV failed to load" }
         GameProfile.loadAll(context.assets)
     }
 
-    fun read(uri: Uri): OcrResult {
+    /** [titles] are the song titles, as the game shows them, that the title bar may be matched to. */
+    fun read(uri: Uri, titles: List<String> = emptyList()): OcrResult {
         return try {
             val bitmap = decode(uri) ?: return OcrResult.Failed("Couldn't open the image")
-            read(bitmap)
+            read(bitmap, titles)
         } catch (e: Exception) {
             Log.e(TAG, "OCR failed", e)
             OcrResult.Failed(e.message ?: e.javaClass.simpleName)
         }
     }
 
-    fun read(bitmap: Bitmap): OcrResult {
+    fun read(bitmap: Bitmap, titles: List<String> = emptyList()): OcrResult {
         val all = profiles
         if (all.isEmpty()) return OcrResult.Failed("No OCR profiles installed")
         val rgba = Mat()
@@ -67,8 +73,16 @@ class ScoreImageReader(private val context: Context) {
             org.opencv.imgcodecs.Imgcodecs.imwrite(f.absolutePath, bgr)
         }
         val readings = profile.rois.keys.associateWith { digits.read(warped, profile, it) }
-        Log.d(TAG, "${profile.id} inliers=${match.inliers} $readings")
-        return OcrResult.Recognised(profile.id, profile.name, match.inliers, readings)
+        val numbers = OcrResult.Recognised(profile.id, profile.name, match.inliers, readings)
+
+        val photoBgr = Mat()
+        val panelBgr = Mat()
+        Imgproc.cvtColor(photo, photoBgr, Imgproc.COLOR_RGBA2BGR)
+        Imgproc.cvtColor(warped, panelBgr, Imgproc.COLOR_RGBA2BGR)
+        val screen = profile.screenReader
+            .read(photoBgr, match.homography, panelBgr, numbers.confidentValues, titles, gameFont)
+        Log.d(TAG, "${profile.id} inliers=${match.inliers} $readings $screen")
+        return numbers.copy(screen = screen)
     }
 
     private fun downscale(rgba: Mat, longEdge: Int): Mat {

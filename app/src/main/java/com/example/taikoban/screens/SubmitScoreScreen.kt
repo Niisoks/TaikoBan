@@ -21,6 +21,8 @@ import androidx.core.content.FileProvider
 import com.example.taikoban.ocr.OcrField
 import com.example.taikoban.ocr.OcrResult
 import com.example.taikoban.ocr.ScoreImageReader
+import com.example.taikoban.objects.ScoreRank
+import com.example.taikoban.viewModels.PhotoDetail
 import com.example.taikoban.viewModels.PhotoStatus
 import com.example.taikoban.viewModels.valueOf
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +79,7 @@ import com.example.taikoban.objects.Genre.Companion.getName
 import com.example.taikoban.objects.PassStatus
 import com.example.taikoban.objects.PassStatus.Companion.icon
 import com.example.taikoban.objects.PeripheralType
+import com.example.taikoban.objects.DifficultyLevel.Companion.name
 import com.example.taikoban.objects.Song
 import com.example.taikoban.objects.problems
 import com.example.taikoban.objects.ratingFor
@@ -103,7 +106,8 @@ fun SubmitScoreScreen(
     fun readPhoto(uri: Uri) {
         photoUri = uri
         val reader = ScoreImageReader.get(context)
-        formViewModel.readPhoto { reader.read(uri) }
+        val currentSongs = scoreBoardViewModel.scoreBoard.value.map { it.song }
+        formViewModel.readPhoto(currentSongs) { reader.read(uri, currentSongs.map { it.jpName }) }
     }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
         val uri = pendingCameraUri
@@ -127,7 +131,7 @@ fun SubmitScoreScreen(
             TaikoText(stringResource(R.string.submitScore), fontSize = 24.sp, outlineSize = 12f)
         }
 
-        // --- Photo (OCR fills the numbers below) ---
+        // --- Photo (OCR fills the form below) ---
         PhotoSection(
             status = formViewModel.photoStatus,
             photoUri = photoUri,
@@ -141,8 +145,12 @@ fun SubmitScoreScreen(
             }
         )
 
+        val details = formViewModel.detailsFromPhoto
+        PhotoExtras(form.difficulty.takeIf { form.song == null && PhotoDetail.DIFFICULTY in details },
+            form.scoreRank, form.bestScoreIncrease)
+
         // --- Song ---
-        SectionLabel(R.string.song)
+        SectionLabel(R.string.song, PhotoDetail.SONG in details)
         val song = form.song
         if (song == null) {
             OutlinedTextField(
@@ -161,7 +169,7 @@ fun SubmitScoreScreen(
             SelectedSong(song, onChange = { formViewModel.clearSong() })
 
             // --- Difficulty (only the ones this song has) ---
-            SectionLabel(R.string.difficulty)
+            SectionLabel(R.string.difficulty, PhotoDetail.DIFFICULTY in details)
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -173,7 +181,7 @@ fun SubmitScoreScreen(
                             difficulty = stars,
                             difficultyLevel = level,
                             selected = form.difficulty == level,
-                            onClick = { formViewModel.update { it.copy(difficulty = level) } }
+                            onClick = { formViewModel.selectDifficulty(level) }
                         )
                     }
                 }
@@ -181,13 +189,13 @@ fun SubmitScoreScreen(
         }
 
         // --- Crown ---
-        SectionLabel(R.string.crown)
+        SectionLabel(R.string.crown, PhotoDetail.CROWN in details)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PassStatus.values().reversed().forEach { status ->
                 CrownOption(
                     status = status,
                     selected = form.passStatus == status,
-                    onClick = { formViewModel.update { it.copy(passStatus = status) } }
+                    onClick = { formViewModel.selectCrown(status) }
                 )
             }
         }
@@ -225,6 +233,9 @@ fun SubmitScoreScreen(
             Number(OcrField.COMBO, R.string.maxCombo, "comboField", Modifier.weight(1f))
             Number(OcrField.DRUM_ROLL, R.string.drumRoll, "drumRollField", Modifier.weight(1f))
         }
+        NumberField(R.string.soulGauge, form.gauge, "gaugeField", PhotoDetail.GAUGE in details, Modifier.fillMaxWidth()) {
+            formViewModel.setGauge(it)
+        }
 
         // --- Problems + submit ---
         problems.forEach { problem ->
@@ -251,8 +262,42 @@ fun SubmitScoreScreen(
 }
 
 @Composable
-private fun SectionLabel(@StringRes text: Int) {
-    Text(stringResource(text), style = MaterialTheme.typography.titleMedium)
+private fun SectionLabel(@StringRes text: Int, fromPhoto: Boolean = false) {
+    Text(
+        stringResource(text),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.background(if (fromPhoto) FromPhotoColor else Color.Transparent)
+    )
+}
+
+/** What was read from the photo that has no input of its own (or not yet, before a song is picked). */
+@Composable
+private fun PhotoExtras(difficulty: DifficultyLevel?, rank: ScoreRank?, increase: Int?) {
+    val lines = listOfNotNull(
+        difficulty?.let { stringResource(R.string.photoDifficulty, stringResource(it.name())) },
+        rank?.let { stringResource(R.string.photoRank, stringResource(it.label())) },
+        increase?.let { stringResource(R.string.photoNewBest, it) },
+    )
+    if (lines.isEmpty()) return
+    Text(
+        lines.joinToString("\n"),
+        fontSize = 13.sp,
+        modifier = Modifier
+            .background(FromPhotoColor, RoundedCornerShape(6.dp))
+            .padding(6.dp)
+            .testTag("photoExtras")
+    )
+}
+
+@StringRes
+private fun ScoreRank.label(): Int = when (this) {
+    ScoreRank.IKI_WHITE -> R.string.rankIkiWhite
+    ScoreRank.IKI_BRONZE -> R.string.rankIkiBronze
+    ScoreRank.IKI_SILVER -> R.string.rankIkiSilver
+    ScoreRank.MIYABI_GOLD -> R.string.rankMiyabiGold
+    ScoreRank.MIYABI_PINK -> R.string.rankMiyabiPink
+    ScoreRank.MIYABI_PURPLE -> R.string.rankMiyabiPurple
+    ScoreRank.KIWAMI -> R.string.rankKiwami
 }
 
 @Composable

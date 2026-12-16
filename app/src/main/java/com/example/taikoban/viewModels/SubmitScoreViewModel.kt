@@ -5,14 +5,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.taikoban.objects.DifficultyLevel
+import com.example.taikoban.objects.PassStatus
 import com.example.taikoban.objects.ScoreForm
 import com.example.taikoban.objects.Song
 import com.example.taikoban.objects.ratingFor
 import com.example.taikoban.ocr.OcrField
 import com.example.taikoban.ocr.OcrResult
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** The non-number inputs a photo can fill in. */
+enum class PhotoDetail { SONG, DIFFICULTY, CROWN, GAUGE }
 
 /** Where the photo-reading step is up to. */
 sealed class PhotoStatus {
@@ -37,25 +43,54 @@ class SubmitScoreViewModel : ViewModel() {
     var fromPhoto by mutableStateOf(emptySet<OcrField>())
         private set
 
+    /** Same as [fromPhoto], for everything that isn't one of the six numbers. */
+    var detailsFromPhoto by mutableStateOf(emptySet<PhotoDetail>())
+        private set
+
+    private var readJob: Job? = null
+
     fun update(transform: (ScoreForm) -> ScoreForm) {
         form = transform(form)
     }
 
     /** Typed input for a number field. Editing a field clears its "from photo" highlight. */
     fun setNumber(field: OcrField, value: String) {
-        form = form.with(field, value)
+        val edited = form.with(field, value)
+        // The rank and new-best gain describe the score in the photo, so they go when it's changed.
+        form = if (field == OcrField.POINTS) edited.copy(scoreRank = null, bestScoreIncrease = null) else edited
         fromPhoto = fromPhoto - field
+    }
+
+    fun setGauge(value: String) {
+        if (value.isNotEmpty() && value.toIntOrNull()?.let { it in 0..100 } != true) return
+        form = form.copy(gauge = value)
+        detailsFromPhoto = detailsFromPhoto - PhotoDetail.GAUGE
+    }
+
+    fun selectCrown(status: PassStatus) {
+        form = form.copy(passStatus = status)
+        detailsFromPhoto = detailsFromPhoto - PhotoDetail.CROWN
+    }
+
+    fun selectDifficulty(level: DifficultyLevel) {
+        form = form.copy(difficulty = level)
+        detailsFromPhoto = detailsFromPhoto - PhotoDetail.DIFFICULTY
     }
 
     fun selectSong(song: Song) {
         // Keep the chosen difficulty only if the new song has it.
         val keptDifficulty = form.difficulty?.takeIf { song.difficultyRating.ratingFor(it) != null }
+        detailsFromPhoto = detailsFromPhoto - PhotoDetail.SONG
+        if (keptDifficulty == null) detailsFromPhoto = detailsFromPhoto - PhotoDetail.DIFFICULTY
         form = form.copy(song = song, difficulty = keptDifficulty)
         query = song.enName
     }
 
     fun clearSong() {
-        form = form.copy(song = null, difficulty = null)
+        // Correcting the song shouldn't lose a difficulty that was read off the photo.
+        val keptDifficulty = form.difficulty?.takeIf { PhotoDetail.DIFFICULTY in detailsFromPhoto }
+        form = form.copy(song = null, difficulty = keptDifficulty)
+        detailsFromPhoto = detailsFromPhoto - PhotoDetail.SONG
         query = ""
     }
 
@@ -68,11 +103,12 @@ class SubmitScoreViewModel : ViewModel() {
     }
 
     /** Runs [read] (the OCR) off the main thread, then fills the form from its result. */
-    fun readPhoto(read: () -> OcrResult) {
+    fun readPhoto(songs: List<Song>, read: () -> OcrResult) {
         photoStatus = PhotoStatus.Reading
-        viewModelScope.launch {
+        readJob?.cancel() // only the newest photo may fill the form
+        readJob = viewModelScope.launch {
             val result = withContext(Dispatchers.Default) { read() }
-            applyOcr(result)
+            applyOcr(result, songs)
         }
     }
 
@@ -80,17 +116,51 @@ class SubmitScoreViewModel : ViewModel() {
      * Fills only the fields OCR is confident about. Values the player typed are kept, but unedited
      * values from a *previous* photo are cleared first so they can't pass as readings of this one.
      */
-    fun applyOcr(result: OcrResult) {
+    fun applyOcr(result: OcrResult, songs: List<Song> = emptyList()) {
         var filled = emptySet<OcrField>()
+        var details = emptySet<PhotoDetail>()
         var f = fromPhoto.fold(form) { acc, stale -> acc.with(stale, "") }
+        f = f.copy(scoreRank = null, bestScoreIncrease = null)
+        if (PhotoDetail.SONG in detailsFromPhoto) {
+            f = f.copy(song = null)
+            query = ""
+        }
+        if (PhotoDetail.DIFFICULTY in detailsFromPhoto) f = f.copy(difficulty = null)
+        if (PhotoDetail.CROWN in detailsFromPhoto) f = f.copy(passStatus = null)
+        if (PhotoDetail.GAUGE in detailsFromPhoto) f = f.copy(gauge = "")
+
         if (result is OcrResult.Recognised) {
             for ((field, value) in result.confidentValues) {
                 f = f.with(field, value.toString())
                 filled = filled + field
             }
+            val screen = result.screen
+            // Two songs can share a title; then it's the player's pick.
+            songs.singleOrNull { it.jpName == screen.title }?.let { song ->
+                f = f.copy(song = song, difficulty = f.difficulty?.takeIf { song.difficultyRating.ratingFor(it) != null })
+                query = song.enName
+                details = details + PhotoDetail.SONG
+            }
+            screen.difficulty?.let { level ->
+                val song = f.song
+                if (song == null || song.difficultyRating.ratingFor(level) != null) {
+                    f = f.copy(difficulty = level)
+                    details = details + PhotoDetail.DIFFICULTY
+                }
+            }
+            screen.crown?.let {
+                f = f.copy(passStatus = it)
+                details = details + PhotoDetail.CROWN
+            }
+            screen.gauge?.let {
+                f = f.copy(gauge = it.toString())
+                details = details + PhotoDetail.GAUGE
+            }
+            f = f.copy(scoreRank = screen.rank, bestScoreIncrease = screen.bestDelta)
         }
         form = f
         fromPhoto = filled
+        detailsFromPhoto = details
         photoStatus = PhotoStatus.Done(result, filled.size)
     }
 }

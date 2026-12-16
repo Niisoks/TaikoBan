@@ -14,10 +14,13 @@ The app (app/src/main/java/com/example/taikoban/ocr) runs the same pipeline in K
      `margin`, spacing is regular, the last digit ends where that field's digits normally end, and
      there's no leftover digit outline ("ink") to the left of the first digit and the number doesn't
      start with 0 (both mean a leading digit leaked away).
+  4. Read the crown, difficulty, soul gauge, score rank, new-best gain and song title: see ocr_screen.py.
 
-Usage (dev only, needs `pip install opencv-python numpy`):
+Usage (dev only, needs `pip install opencv-python numpy pillow`; nijiiro_config.json is the arcade
+profile's config and reads its photos from the gitignored ocr-samples folder):
   python tools/ocr_profile.py build    <config.json> <out_dir>
   python tools/ocr_profile.py evaluate <config.json>
+  python tools/ocr_profile.py expected <config.json> <ocr-samples/expected.json>
 
 config.json:
   {
@@ -30,15 +33,20 @@ config.json:
     "truth": {"name": {"points": 1005750, "good": 745, ...}, ...},
     "train": ["name", ...],
     "verify": [x0,y0,x1,y1],                                                   # reference coords
+    "screen": {"font": ..., "reference": "name", "rankArt": {"image": ..., "boxes": [...]},
+               "truth": {"name": {"crown": "PASS", "difficulty": "EXTREME", ...}}},
     "minInliers": 15, "minVerify": 0.5, "margin": 0.12
   }
 """
 import json
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import cv2
 import numpy as np
+
+from ocr_screen import Screen
 
 GLYPH_W, GLYPH_H = 20, 30
 LONG_EDGE = 1600
@@ -67,10 +75,10 @@ class Profile:
             self.mask[b - y0:d - y0, a - x0:c - x0] = 255
         for a, b, c, d in r.get("drop", []):
             self.mask[b - y0:d - y0, a - x0:c - x0] = 0
-        self.orb = cv2.ORB_create(nfeatures=6000)
-        self.kr, self.dr = self.orb.detectAndCompute(self.ref, self.mask)
-        self.bf = cv2.BFMatcher(cv2.NORM_HAMMING)
+        self.kr, self.dr = cv2.ORB_create(nfeatures=6000).detectAndCompute(self.ref, self.mask)
+        self.located = {}
         self.templates, self.right = {}, {}
+        self.screen = Screen(self.path(cfg["screen"]["font"]))
 
     def path(self, p):
         return p if os.path.isabs(p) else os.path.join(self.base, p)
@@ -81,10 +89,10 @@ class Profile:
     # --- 1. locate + warp ---
     def locate(self, img):
         g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-        ki, di = self.orb.detectAndCompute(g, None)
+        ki, di = cv2.ORB_create(nfeatures=6000).detectAndCompute(g, None)  # not shareable between threads
         if di is None or len(ki) < 8:
             return None, 0
-        pairs = self.bf.knnMatch(self.dr, di, k=2)
+        pairs = cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(self.dr, di, k=2)
         good = [p[0] for p in pairs if len(p) == 2 and p[0].distance < RATIO * p[1].distance]
         if len(good) < 8:
             return None, len(good)
@@ -101,6 +109,15 @@ class Profile:
         a, b, c, d = self.cfg["verify"]
         w = cv2.warpPerspective(gray, H, (self.ref.shape[1], self.ref.shape[0]))[b:d, a:c].astype(np.float32)
         return float(cv2.matchTemplate(w, self.ref[b:d, a:c].astype(np.float32), cv2.TM_CCOEFF_NORMED)[0][0])
+
+    def locate_all(self):
+        """Locates and warps every sample once, in parallel; everything else works from this."""
+        def one(name):
+            photo = downscale(cv2.imread(self.path(self.cfg["samples"][name])))
+            H, n = self.locate(photo)
+            return name, (photo, H, n, None if H is None else self.warp(photo, H))
+        with ThreadPoolExecutor(os.cpu_count()) as pool:
+            self.located = dict(pool.map(one, self.cfg["samples"]))
 
     def warp(self, img, H):
         return cv2.warpPerspective(img, H, (self.ref.shape[1], self.ref.shape[0]))
@@ -172,9 +189,7 @@ class Profile:
     def train(self):
         acc, right = {}, {}
         for name in self.cfg["train"]:
-            H, _ = self.locate(downscale(cv2.imread(self.path(self.cfg["samples"][name]))))
-            assert H is not None, f"training image {name} not recognised"
-            warped = self.warp(downscale(cv2.imread(self.path(self.cfg["samples"][name]))), H)
+            warped = self.panel(name)
             for field, val in self.cfg["truth"][name].items():
                 gs, info = self.glyphs(warped, field)
                 right.setdefault(field, []).append(info["right"])
@@ -190,6 +205,21 @@ class Profile:
             self.templates[font] = {ch: (np.mean([g for g, _ in v], 0), float(np.mean([a for _, a in v])))
                                     for ch, v in d.items()}
         self.right = {f: float(np.median(v)) for f, v in right.items()}
+
+    def panel(self, name):
+        if not self.located:
+            self.locate_all()
+        _, H, _, warped = self.located[name]
+        assert H is not None, f"training image {name} not recognised"
+        return warped
+
+    def train_screen(self):
+        s = self.cfg["screen"]
+        # The new-best font is rare enough that every labelled photo trains it; evaluate leaves one out.
+        deltas = [(self.panel(n), t["bestDelta"]) for n, t in s["truth"].items()
+                  if t["bestDelta"] is not None]
+        art = s["rankArt"]
+        self.screen.build(self.panel(s["reference"]), (cv2.imread(self.path(art["image"])), art["boxes"]), deltas)
 
     @staticmethod
     def ncc(a, b):
@@ -232,6 +262,7 @@ class Profile:
             "glyph": [GLYPH_W, GLYPH_H], "longEdge": LONG_EDGE, "ratio": RATIO, "aspectPenalty": ASPECT_PENALTY,
             "inkSkip": INK_SKIP, "inkColumn": INK_COLUMN, "maxLeftInk": MAX_LEFT_INK,
             "fonts": self.cfg["fonts"], "aspects": aspects,
+            "screen": self.screen.export(out),
             "rois": self.cfg["rois"], "rightEdges": {k: round(v, 4) for k, v in self.right.items()},
         }
         with open(os.path.join(out, "profile.json"), "w", encoding="utf-8") as f:
@@ -241,8 +272,7 @@ class Profile:
 def evaluate(p):
     ok = tot = blank = wrong = 0
     for name, rel in sorted(p.cfg["samples"].items()):
-        img = downscale(cv2.imread(p.path(rel)))
-        H, n = p.locate(img)
+        img, H, n, warped = p.located[name]
         truth = p.cfg["truth"].get(name)
         tag = "train" if name in p.cfg["train"] else "test "
         if H is None:
@@ -251,7 +281,7 @@ def evaluate(p):
         if truth is None:
             print(f"{tag} {name:30s} recognised (inliers={n})  <-- FALSE POSITIVE")
             continue
-        warped, cells = p.warp(img, H), []
+        cells = []
         for field, val in truth.items():
             got, conf = p.read(warped, field)
             filled = got is not None and conf >= p.cfg["margin"]
@@ -263,13 +293,70 @@ def evaluate(p):
     print(f"\nheld-out fields: {ok}/{tot} correct, {blank} blank, {wrong} WRONG")
 
 
+def evaluate_screen(p):
+    truth = p.cfg["screen"]["truth"]
+    titles = [t["title"] for t in truth.values()]
+    labelled = [n for n, t in truth.items() if t["bestDelta"] is not None]
+
+    def one(name):
+        photo, H, _, panel = p.located[name]
+        if H is None:
+            return name, None
+        numbers = {}
+        for field in p.cfg["rois"]:
+            got, conf = p.read(panel, field)
+            if got is not None and conf >= p.cfg["margin"]:
+                numbers[field] = got
+        templates = None
+        if name in labelled:
+            templates = p.screen.delta_templates(leave_out=labelled.index(name))
+            if len(templates) < len(p.screen.delta):  # it held the only example of a digit
+                templates = None
+        return name, p.screen.read(photo, H, panel, numbers, titles, templates)
+
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        results = list(pool.map(one, truth))
+    totals = {}
+    for name, got in results:
+        if got is None:
+            continue
+        want, notes = truth[name], []
+        for key, value in want.items():
+            kind = "correct" if got[key] == value else "blank" if got[key] is None else "WRONG"
+            totals.setdefault(key, {"correct": 0, "blank": 0, "WRONG": 0})[kind] += 1
+            if kind != "correct":
+                notes.append(f"{key}={got[key]} ({kind}, want {value})")
+        print(f"screen {name:30s} " + ("  ".join(notes) or "all correct"))
+    for key, t in totals.items():
+        print(f"  {key:12s} {t}")
+
+
+def write_expected(cfg, out):
+    """Writes the truth table OcrSamplesTest checks against."""
+    table = {}
+    for name, rel in cfg["samples"].items():
+        truth = cfg["truth"].get(name)
+        table[os.path.basename(rel)] = {
+            "game": cfg["id"] if truth else None, "fields": truth or {}, "train": name in cfg["train"],
+            "screen": cfg["screen"]["truth"].get(name, {}),
+        }
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(table, f, indent=1, ensure_ascii=False)
+
+
 if __name__ == "__main__":
     cmd, cfg_path = sys.argv[1], sys.argv[2]
     with open(cfg_path, encoding="utf-8") as f:
         cfg = json.load(f)
+    if cmd == "expected":
+        write_expected(cfg, sys.argv[3])
+        sys.exit()
     prof = Profile(cfg, os.path.dirname(os.path.abspath(cfg_path)))
+    prof.locate_all()
     prof.train()
+    prof.train_screen()
     if cmd == "build":
         prof.export(sys.argv[3])
         print("exported to", sys.argv[3])
     evaluate(prof)
+    evaluate_screen(prof)

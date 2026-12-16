@@ -1,8 +1,16 @@
 package com.example.taikoban
 
+import com.example.taikoban.objects.Difficulty
+import com.example.taikoban.objects.DifficultyLevel
+import com.example.taikoban.objects.Genre
+import com.example.taikoban.objects.PassStatus
+import com.example.taikoban.objects.ScoreRank
+import com.example.taikoban.objects.Song
 import com.example.taikoban.ocr.OcrField
 import com.example.taikoban.ocr.OcrResult
 import com.example.taikoban.ocr.Reading
+import com.example.taikoban.ocr.ScreenInfo
+import com.example.taikoban.viewModels.PhotoDetail
 import com.example.taikoban.viewModels.PhotoStatus
 import com.example.taikoban.viewModels.SubmitScoreViewModel
 import org.junit.Assert.assertEquals
@@ -13,6 +21,84 @@ class ApplyOcrTest {
 
     private fun recognised(vararg readings: Pair<OcrField, Reading>) =
         OcrResult.Recognised("nijiiro", "Arcade", 200, mapOf(*readings))
+
+    private val withUra = Song("a", "With Ura", "裏あり", Difficulty(1, 2, 3, 4, 5), "", "", Genre.POP)
+    private val noUra = Song("b", "No Ura", "裏なし", Difficulty(1, 2, 3, 4, null), "", "", Genre.POP)
+    private val songs = listOf(withUra, noUra)
+    private val fullScreen = ScreenInfo(PassStatus.FULL_COMBO, DifficultyLevel.EXTRA_EXTREME, 100,
+        ScoreRank.KIWAMI, 2030, "裏あり")
+
+    private fun screen(info: ScreenInfo) = recognised().copy(screen = info)
+
+    @Test
+    fun screenInfoFillsTheRestOfTheForm() {
+        val vm = SubmitScoreViewModel()
+        vm.applyOcr(screen(fullScreen), songs)
+        assertEquals(withUra, vm.form.song)
+        assertEquals(DifficultyLevel.EXTRA_EXTREME, vm.form.difficulty)
+        assertEquals(PassStatus.FULL_COMBO, vm.form.passStatus)
+        assertEquals("100", vm.form.gauge)
+        assertEquals(ScoreRank.KIWAMI, vm.form.scoreRank)
+        assertEquals(2030, vm.form.bestScoreIncrease)
+        assertEquals(PhotoDetail.values().toSet(), vm.detailsFromPhoto)
+    }
+
+    @Test
+    fun secondPhotoClearsUneditedDetailsButKeepsCorrections() {
+        val vm = SubmitScoreViewModel()
+        vm.applyOcr(screen(fullScreen), songs)
+        vm.selectCrown(PassStatus.PASS)
+        vm.applyOcr(screen(ScreenInfo()), songs)
+        assertEquals(PassStatus.PASS, vm.form.passStatus)
+        assertEquals(null, vm.form.song)
+        assertEquals(null, vm.form.difficulty)
+        assertEquals("", vm.form.gauge)
+        assertEquals(null, vm.form.scoreRank)
+    }
+
+    @Test
+    fun difficultyReadBeforeASongIsPickedSurvivesPickingIt() {
+        val vm = SubmitScoreViewModel()
+        vm.applyOcr(screen(ScreenInfo(difficulty = DifficultyLevel.EXTRA_EXTREME)), songs)
+        vm.selectSong(withUra)
+        assertEquals(DifficultyLevel.EXTRA_EXTREME, vm.form.difficulty)
+        vm.clearSong()
+        assertEquals(DifficultyLevel.EXTRA_EXTREME, vm.form.difficulty)
+        vm.selectSong(noUra)
+        assertEquals(null, vm.form.difficulty)
+    }
+
+    @Test
+    fun difficultyTheSongDoesNotHaveIsNotFilled() {
+        val vm = SubmitScoreViewModel()
+        vm.applyOcr(screen(fullScreen.copy(title = "裏なし")), songs)
+        assertEquals(noUra, vm.form.song)
+        assertEquals(null, vm.form.difficulty)
+    }
+
+    @Test
+    fun sharedTitleIsLeftToThePlayer() {
+        val vm = SubmitScoreViewModel()
+        vm.applyOcr(screen(fullScreen), songs + withUra.copy(uid = "c"))
+        assertEquals(null, vm.form.song)
+    }
+
+    @Test
+    fun editingPointsDropsRankAndNewBest() {
+        val vm = SubmitScoreViewModel()
+        vm.applyOcr(screen(fullScreen), songs)
+        vm.setNumber(OcrField.POINTS, "900000")
+        assertEquals(null, vm.form.scoreRank)
+        assertEquals(null, vm.form.bestScoreIncrease)
+    }
+
+    @Test
+    fun gaugeOnlyTakesPercentages() {
+        val vm = SubmitScoreViewModel()
+        vm.setGauge("78")
+        vm.setGauge("780")
+        assertEquals("78", vm.form.gauge)
+    }
 
     @Test
     fun onlyConfidentReadingsAreFilled() {

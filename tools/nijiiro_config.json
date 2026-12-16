@@ -1,0 +1,487 @@
+{
+ "id": "nijiiro",
+ "name": "Taiko no Tatsujin (arcade, Nijiiro)",
+ "reference": {
+  "image": "../app/src/androidTest/assets/ocr-samples/solanine_KUSANAGI-AC.jpg",
+  "crop": [
+   30,
+   160,
+   1070,
+   690
+  ],
+  "keep": [
+   [
+    615,
+    320,
+    870,
+    665
+   ],
+   [
+    40,
+    250,
+    1060,
+    320
+   ],
+   [
+    1015,
+    300,
+    1060,
+    690
+   ],
+   [
+    40,
+    300,
+    85,
+    690
+   ]
+  ],
+  "drop": [
+   [
+    90,
+    250,
+    950,
+    300
+   ]
+  ]
+ },
+ "rois": {
+  "points": [
+   90,
+   192,
+   525,
+   293
+  ],
+  "good": [
+   815,
+   158,
+   995,
+   222
+  ],
+  "ok": [
+   815,
+   230,
+   995,
+   292
+  ],
+  "bad": [
+   815,
+   298,
+   995,
+   362
+  ],
+  "drumRoll": [
+   815,
+   367,
+   995,
+   430
+  ],
+  "combo": [
+   815,
+   435,
+   995,
+   500
+  ]
+ },
+ "fonts": {
+  "points": "score",
+  "default": "count"
+ },
+ "samples": {
+  "raoko_172325": "../app/src/androidTest/assets/ocr-samples/raoko_172325.jpg",
+  "raoko_172329": "../app/src/androidTest/assets/ocr-samples/raoko_172329.jpg",
+  "raoko_172333": "../app/src/androidTest/assets/ocr-samples/raoko_172333.jpg",
+  "raoko_172340": "../app/src/androidTest/assets/ocr-samples/raoko_172340.jpg",
+  "raoko_172346": "../app/src/androidTest/assets/ocr-samples/raoko_172346.jpg",
+  "raoko_172351": "../app/src/androidTest/assets/ocr-samples/raoko_172351.jpg",
+  "raoko_172355": "../app/src/androidTest/assets/ocr-samples/raoko_172355.jpg",
+  "raoko_172402": "../app/src/androidTest/assets/ocr-samples/raoko_172402.jpg",
+  "raoko_172405": "../app/src/androidTest/assets/ocr-samples/raoko_172405.jpg",
+  "solanine_asobitaiga": "../app/src/androidTest/assets/ocr-samples/solanine_asobitaiga.jpg",
+  "solanine_blue_recollect": "../app/src/androidTest/assets/ocr-samples/solanine_blue_recollect.jpg",
+  "solanine_Doom": "../app/src/androidTest/assets/ocr-samples/solanine_Doom.jpg",
+  "solanine_IMG_0006": "../app/src/androidTest/assets/ocr-samples/solanine_IMG_0006.jpeg",
+  "solanine_img_3806": "../app/src/androidTest/assets/ocr-samples/solanine_img_3806.jpg",
+  "solanine_img_4241": "../app/src/androidTest/assets/ocr-samples/solanine_img_4241.jpg",
+  "solanine_IN-THE-ZONE-abe": "../app/src/androidTest/assets/ocr-samples/solanine_IN-THE-ZONE-abe.jpg",
+  "solanine_KUSANAGI-AC": "../app/src/androidTest/assets/ocr-samples/solanine_KUSANAGI-AC.jpg",
+  "solanine_madogen": "../app/src/androidTest/assets/ocr-samples/solanine_madogen.jpg",
+  "solanine_sakurasec": "../app/src/androidTest/assets/ocr-samples/solanine_sakurasec.jpg",
+  "solanine_sweet2Magic": "../app/src/androidTest/assets/ocr-samples/solanine_sweet2Magic.jpg",
+  "solanine_whoareyou2-ura-ac": "../app/src/androidTest/assets/ocr-samples/solanine_whoareyou2-ura-ac.jpg",
+  "sujak_195012": "../app/src/androidTest/assets/ocr-samples/sujak_195012.png",
+  "sujak_195152": "../app/src/androidTest/assets/ocr-samples/sujak_195152.jpg",
+  "sujak_195221": "../app/src/androidTest/assets/ocr-samples/sujak_195221.jpg",
+  "sujak_195245": "../app/src/androidTest/assets/ocr-samples/sujak_195245.jpg",
+  "sujak_195318": "../app/src/androidTest/assets/ocr-samples/sujak_195318.jpg",
+  "sujak_195341": "../app/src/androidTest/assets/ocr-samples/sujak_195341.jpg",
+  "sujak_195425": "../app/src/androidTest/assets/ocr-samples/sujak_195425.jpg",
+  "sujak_195450": "../app/src/androidTest/assets/ocr-samples/sujak_195450.jpg",
+  "sujak_195519": "../app/src/androidTest/assets/ocr-samples/sujak_195519.jpg",
+  "sujak_195550": "../app/src/androidTest/assets/ocr-samples/sujak_195550.jpg",
+  "sujak_195611": "../app/src/androidTest/assets/ocr-samples/sujak_195611.jpg",
+  "neg_001": "../app/src/androidTest/assets/ocr-samples/neg_001.jpg",
+  "neg_004": "../app/src/androidTest/assets/ocr-samples/neg_004.jpg",
+  "neg_018": "../app/src/androidTest/assets/ocr-samples/neg_018.jpg",
+  "neg_020": "../app/src/androidTest/assets/ocr-samples/neg_020.jpg",
+  "neg_2288630_0": "../app/src/androidTest/assets/ocr-samples/neg_2288630_0.jpg",
+  "neg_2288630_3": "../app/src/androidTest/assets/ocr-samples/neg_2288630_3.jpg",
+  "neg_2288630_8": "../app/src/androidTest/assets/ocr-samples/neg_2288630_8.jpg",
+  "press_silver": "../app/src/androidTest/assets/ocr-samples/press_silver.jpg"
+ },
+ "truth": {
+  "solanine_Doom": {
+   "points": 1000640,
+   "good": 961,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 12,
+   "combo": 961
+  },
+  "solanine_IMG_0006": {
+   "points": 1007720,
+   "good": 826,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 0,
+   "combo": 826
+  },
+  "solanine_IN-THE-ZONE-abe": {
+   "points": 1007250,
+   "good": 765,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 51,
+   "combo": 765
+  },
+  "solanine_KUSANAGI-AC": {
+   "points": 1005750,
+   "good": 745,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 0,
+   "combo": 745
+  },
+  "solanine_asobitaiga": {
+   "points": 1012940,
+   "good": 876,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 143,
+   "combo": 876
+  },
+  "solanine_blue_recollect": {
+   "points": 1007700,
+   "good": 765,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 132,
+   "combo": 765
+  },
+  "solanine_img_4241": {
+   "points": 1001580,
+   "good": 546,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 24,
+   "combo": 546
+  },
+  "solanine_madogen": {
+   "points": 1000900,
+   "good": 796,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 59,
+   "combo": 796
+  },
+  "solanine_sakurasec": {
+   "points": 1006140,
+   "good": 673,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 101,
+   "combo": 673
+  },
+  "solanine_sweet2Magic": {
+   "points": 1004160,
+   "good": 652,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 66,
+   "combo": 652
+  },
+  "solanine_whoareyou2-ura-ac": {
+   "points": 1007950,
+   "good": 949,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 115,
+   "combo": 949
+  },
+  "sujak_195012": {
+   "points": 1014300,
+   "good": 858,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 276,
+   "combo": 858
+  },
+  "sujak_195152": {
+   "points": 1002260,
+   "good": 686,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 7,
+   "combo": 686
+  },
+  "sujak_195221": {
+   "points": 1007900,
+   "good": 1000,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 179,
+   "combo": 1000
+  },
+  "sujak_195245": {
+   "points": 1009580,
+   "good": 1062,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 113,
+   "combo": 1062
+  },
+  "sujak_195519": {
+   "points": 1016300,
+   "good": 1160,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 419,
+   "combo": 1160
+  },
+  "sujak_195550": {
+   "points": 1003920,
+   "good": 616,
+   "ok": 0,
+   "bad": 0,
+   "drumRoll": 60,
+   "combo": 616
+  },
+  "press_silver": {
+   "points": 1003240,
+   "good": 349,
+   "ok": 0,
+   "bad": 4,
+   "drumRoll": 51,
+   "combo": 184
+  }
+ },
+ "train": [
+  "solanine_Doom",
+  "solanine_IMG_0006",
+  "solanine_IN-THE-ZONE-abe",
+  "solanine_KUSANAGI-AC",
+  "solanine_whoareyou2-ura-ac",
+  "solanine_img_4241",
+  "sujak_195012",
+  "solanine_sakurasec"
+ ],
+ "minInliers": 15,
+ "margin": 0.12,
+ "verify": [
+  585,
+  160,
+  840,
+  505
+ ],
+ "minVerify": 0.5,
+ "screen": {
+  "font": "../app/src/main/res/font/taikonotatujinofficial.ttf",
+  "reference": "solanine_KUSANAGI-AC",
+  "rankArt": {
+   "image": "../app/src/androidTest/assets/ocr-samples/art/nijiiro_ranks.jpg",
+   "boxes": [
+    [
+     60,
+     480,
+     142,
+     552
+    ],
+    [
+     122,
+     428,
+     198,
+     506
+    ],
+    [
+     186,
+     380,
+     264,
+     460
+    ],
+    [
+     270,
+     315,
+     355,
+     408
+    ],
+    [
+     350,
+     242,
+     450,
+     338
+    ],
+    [
+     455,
+     160,
+     570,
+     275
+    ]
+   ]
+  },
+  "truth": {
+   "solanine_Doom": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": 1560,
+    "title": "Doom Noiz"
+   },
+   "solanine_IMG_0006": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTRA_EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": 2440,
+    "title": "ねこくじら"
+   },
+   "solanine_IN-THE-ZONE-abe": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": 570,
+    "title": "IN THE ZONE"
+   },
+   "solanine_KUSANAGI-AC": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": 2030,
+    "title": "KUSANAGI"
+   },
+   "solanine_asobitaiga": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": 1910,
+    "title": "やれんのか夏!?アソビタイガー!"
+   },
+   "solanine_blue_recollect": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": 350,
+    "title": "歌劇「リコレクトブルー」"
+   },
+   "solanine_img_4241": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": 920,
+    "title": "さよならワーリャ"
+   },
+   "solanine_madogen": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": 4400,
+    "title": "魔導幻想曲"
+   },
+   "solanine_sakurasec": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": null,
+    "title": "サクラ・シークレット"
+   },
+   "solanine_sweet2Magic": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": 2240,
+    "title": "Sweet Sweet Magic"
+   },
+   "solanine_whoareyou2-ura-ac": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTRA_EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": null,
+    "title": "who are you? who are you?"
+   },
+   "sujak_195012": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": 2080,
+    "title": "VICTORIA"
+   },
+   "sujak_195152": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": 1460,
+    "title": "須佐之男"
+   },
+   "sujak_195221": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTRA_EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": 700,
+    "title": "セイクリッド ルイン"
+   },
+   "sujak_195245": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": 940,
+    "title": "オーブの祈り"
+   },
+   "sujak_195519": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": null,
+    "title": "ネクロファンタジア ～ Arr.Demetori"
+   },
+   "sujak_195550": {
+    "crown": "DONDER_FULL_COMBO",
+    "difficulty": "EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": null,
+    "title": "旋風ノ舞【天】"
+   },
+   "press_silver": {
+    "crown": "PASS",
+    "difficulty": "EXTREME",
+    "gauge": 100,
+    "rank": "KIWAMI",
+    "bestDelta": null,
+    "title": "ハロー!どんちゃん"
+   }
+  }
+ }
+}

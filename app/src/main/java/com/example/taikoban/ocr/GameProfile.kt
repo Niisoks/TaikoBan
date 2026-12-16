@@ -41,6 +41,7 @@ class GameProfile(
     val reference: Mat,
     val keypoints: MatOfKeyPoint,
     val descriptors: Mat,
+    val screenReader: ScreenReader,
 ) {
     val referenceWidth: Int get() = reference.cols()
     val referenceHeight: Int get() = reference.rows()
@@ -121,6 +122,7 @@ class GameProfile(
                 reference = reference,
                 keypoints = keypoints,
                 descriptors = descriptors,
+                screenReader = ScreenReader.load(assets, dir, json.getJSONObject("screen")),
             )
         }
 

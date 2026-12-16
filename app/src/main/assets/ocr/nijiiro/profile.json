@@ -50,6 +50,206 @@
       "3": 0.6216
     }
   },
+  "screen": {
+    "white": [
+      525,
+      322,
+      548,
+      498
+    ],
+    "whitePercentile": 60,
+    "crown": {
+      "search": [
+        316,
+        300,
+        566,
+        522
+      ],
+      "scales": [
+        0.92,
+        1.0,
+        1.08
+      ],
+      "darkRatio": 0.5,
+      "darkPercentile": 92,
+      "found": 0.5,
+      "absent": 0.35,
+      "absentMaxDark": 0.03,
+      "columns": 12,
+      "rainbowSpread": 0.085,
+      "flatSpread": 0.07,
+      "silverMaxRedBlue": 0.01,
+      "goldMinRedBlue": 0.08,
+      "goldMinGreenBlue": 0.07
+    },
+    "difficulty": {
+      "search": [
+        70,
+        18,
+        290,
+        100
+      ],
+      "scales": [
+        0.81,
+        0.87,
+        0.94,
+        1.0,
+        1.06,
+        1.13
+      ],
+      "minScore": 0.55,
+      "minMargin": 0.15,
+      "colour": [
+        200,
+        45,
+        262,
+        78
+      ],
+      "oniMinRed": 0.42,
+      "uraMaxRed": 0.33
+    },
+    "gauge": {
+      "origin": [
+        55,
+        92
+      ],
+      "size": [
+        865,
+        40
+      ],
+      "slope": 0.0165,
+      "segments": 50,
+      "span": [
+        8,
+        858
+      ],
+      "rows": [
+        10,
+        30
+      ],
+      "coolBlue": 1.05,
+      "coolGreen": 1.15,
+      "fullCool": 0.2,
+      "partialMaxCool": 0.06,
+      "lit": 0.5,
+      "unlit": 0.42,
+      "yellow": 0.55,
+      "failBelow": 60,
+      "failBelowNoYellow": 80
+    },
+    "rank": {
+      "search": [
+        70,
+        300,
+        335,
+        525
+      ],
+      "downscale": 0.5,
+      "scales": [
+        1.0,
+        1.13,
+        1.27,
+        1.4,
+        1.5,
+        1.6
+      ],
+      "minScore": 0.5,
+      "minMargin": 0.04
+    },
+    "delta": {
+      "search": [
+        385,
+        144,
+        556,
+        184
+      ],
+      "zoom": 3,
+      "inner": [
+        15,
+        8,
+        500,
+        112
+      ],
+      "otsu": [
+        60,
+        18,
+        485,
+        86
+      ],
+      "pill": [
+        120,
+        25,
+        420,
+        95
+      ],
+      "pillMinDark": 0.3,
+      "height": [
+        28,
+        72
+      ],
+      "width": [
+        8,
+        320
+      ],
+      "centreY": 54,
+      "centreSlack": 20,
+      "minX": 120,
+      "maxRight": 452,
+      "pitch": 50,
+      "gap": 6,
+      "inkRows": [
+        40,
+        68
+      ],
+      "inkColumn": 0.35,
+      "maxInkColumns": 4,
+      "maxStep": 75,
+      "minScore": 0.6,
+      "minMargin": 0.1,
+      "aspects": {
+        "2": 0.7792,
+        "4": 0.7844,
+        "0": 0.7621,
+        "arrow": 0.8198,
+        "5": 0.7131,
+        "7": 0.7182,
+        "3": 0.7061,
+        "1": 0.5133,
+        "9": 0.7594,
+        "8": 0.746,
+        "6": 0.7846
+      }
+    },
+    "title": {
+      "centre": [
+        1065,
+        -30
+      ],
+      "band": [
+        -810,
+        -128,
+        700,
+        22
+      ],
+      "slope": 0.018,
+      "darkRatio": 0.56,
+      "backgroundDilate": 21,
+      "backgroundBlur": 41,
+      "textSize": 58,
+      "stroke": 7,
+      "height": 40,
+      "maxAspectLog": 0.45,
+      "chunk": 45,
+      "minScore": 0.58,
+      "minMargin": 0.03,
+      "window": 0.9,
+      "windowShift": 10,
+      "minWindow": 0.4,
+      "minWindowRatio": 0.59,
+      "cleanScore": 0.8,
+      "cleanWindowRatio": 0.7
+    }
+  },
   "rois": {
     "points": [
       90,

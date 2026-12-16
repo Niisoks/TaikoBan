@@ -15,6 +15,11 @@ data class ScoreForm(
     val bad: String = "",
     val combo: String = "",
     val drumRoll: String = "",
+    /** Soul gauge percent; optional. */
+    val gauge: String = "",
+    // These two only ever come from a photo.
+    val scoreRank: ScoreRank? = null,
+    val bestScoreIncrease: Int? = null,
 )
 
 enum class FormProblem {
@@ -69,7 +74,9 @@ fun ScoreForm.toScore(): Score? {
         points = points.toInt(),
         combo = combo.toInt(),
         drumRoll = drumRoll.toInt(),
-        tamaashiGauge = 0f, // not collected yet
+        tamaashiGauge = (gauge.toIntOrNull() ?: 0).coerceIn(0, 100) / 100f,
+        scoreRank = scoreRank,
+        bestScoreIncrease = bestScoreIncrease,
         passStatus = passStatus!!,
         difficultyLevel = difficulty!!,
     )

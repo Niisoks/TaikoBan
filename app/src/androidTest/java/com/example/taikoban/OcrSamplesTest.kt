@@ -1,11 +1,13 @@
 package com.example.taikoban
 
 import android.graphics.BitmapFactory
+import android.os.SystemClock
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.taikoban.ocr.OcrField
 import com.example.taikoban.ocr.OcrResult
 import com.example.taikoban.ocr.ScoreImageReader
+import com.example.taikoban.viewModels.LocalScoreBoardViewModel
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -25,7 +27,18 @@ class OcrSamplesTest {
         val names = testAssets.list("ocr-samples").orEmpty()
         assumeTrue("no OCR samples installed", "expected.json" in names)
         val expected = JSONObject(testAssets.open("ocr-samples/expected.json").bufferedReader().use { it.readText() })
-        val reader = ScoreImageReader(InstrumentationRegistry.getInstrumentation().targetContext)
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val reader = ScoreImageReader(target)
+        // Writing the warped panels is slow, so only on request: -e dumpWarped true
+        val dumpWarped = InstrumentationRegistry.getArguments().getString("dumpWarped") == "true"
+        val titles = expected.keys().asSequence()
+            .mapNotNull { expected.getJSONObject(it).optJSONObject("screen")?.optString("title") }
+            .filter { it.isNotEmpty() }
+            .plus(LocalScoreBoardViewModel().scoreBoard.value.map { it.song.jpName })
+            .toList().distinct()
+        var screenCorrect = 0
+        var screenBlank = 0
+        var screenTotal = 0
 
         var missed = 0
         var falsePositives = 0
@@ -39,8 +52,10 @@ class OcrSamplesTest {
             val exp = expected.getJSONObject(file)
             val wantGame = if (exp.isNull("game")) null else exp.getString("game")
             val bitmap = testAssets.open("ocr-samples/$file").use { BitmapFactory.decodeStream(it) }
-            reader.debugDumpFile = java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "warped_$file.png")
-            val result = reader.read(bitmap)
+            if (dumpWarped) reader.debugDumpFile = java.io.File(target.cacheDir, "warped_$file.png")
+            val started = SystemClock.elapsedRealtime()
+            val result = reader.read(bitmap, titles)
+            val took = SystemClock.elapsedRealtime() - started
 
             val line = StringBuilder(file.padEnd(34))
             when {
@@ -68,17 +83,32 @@ class OcrSamplesTest {
                         }
                         if (heldOut) heldOutTotal++
                     }
+                    val s = result.screen
+                    val got = mapOf("crown" to s.crown?.name, "difficulty" to s.difficulty?.name, "gauge" to s.gauge,
+                        "rank" to s.rank?.name, "bestDelta" to s.bestDelta, "title" to s.title)
+                    val screen = exp.optJSONObject("screen") ?: JSONObject()
+                    for (key in screen.keys()) {
+                        val want = if (screen.isNull(key)) null else screen.get(key)
+                        screenTotal++
+                        when (val value = got[key]) {
+                            want -> screenCorrect++
+                            null -> { screenBlank++; line.append("$key=blank  ") }
+                            else -> { wrong += "$file $key=$value (want $want)"; line.append("$key=$value WRONG(want $want)  ") }
+                        }
+                    }
                 }
                 else -> line.append("correctly not recognised ($result)")
             }
-            Log.i(TAG, line.toString())
+            Log.i(TAG, "$line ${took}ms")
         }
+        Log.i(TAG, "screen: $screenCorrect correct, $screenBlank blank, of $screenTotal")
         Log.i(TAG, "fields: $correct correct, $blank blank, ${wrong.size} wrong; held-out $heldOutCorrect/$heldOutTotal; " +
             "missed=$missed falsePositives=$falsePositives")
 
         assertEquals("results screens not recognised", 0, missed)
         assertEquals("non-results images recognised", 0, falsePositives)
-        assertTrue("OCR filled wrong numbers: $wrong", wrong.isEmpty())
+        assertTrue("OCR filled wrong values: $wrong", wrong.isEmpty())
+        assertTrue("screen accuracy too low: $screenCorrect/$screenTotal", screenCorrect >= 0.85 * screenTotal)
         assertTrue("held-out accuracy too low: $heldOutCorrect/$heldOutTotal", heldOutCorrect >= 0.85 * heldOutTotal)
     }
 

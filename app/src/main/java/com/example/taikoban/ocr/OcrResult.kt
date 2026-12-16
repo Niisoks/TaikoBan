@@ -1,5 +1,9 @@
 package com.example.taikoban.ocr
 
+import com.example.taikoban.objects.DifficultyLevel
+import com.example.taikoban.objects.PassStatus
+import com.example.taikoban.objects.ScoreRank
+
 /** Numbers the OCR can read off a results screen. [key] matches the field names in profile.json. */
 enum class OcrField(val key: String) {
     POINTS("points"),
@@ -21,6 +25,19 @@ enum class OcrField(val key: String) {
  */
 data class Reading(val value: Int?, val confidence: Double, val confident: Boolean)
 
+/** The rest of the results panel. Anything the reader wasn't sure of is null. */
+data class ScreenInfo(
+    val crown: PassStatus? = null,
+    val difficulty: DifficultyLevel? = null,
+    /** Soul gauge, 0..100. */
+    val gauge: Int? = null,
+    val rank: ScoreRank? = null,
+    /** How much the previous best was beaten by. */
+    val bestDelta: Int? = null,
+    /** One of the titles that was passed to the reader. */
+    val title: String? = null,
+)
+
 sealed class OcrResult {
     /** Matched [gameName]'s results screen with [inliers] feature matches. */
     data class Recognised(
@@ -28,6 +45,7 @@ sealed class OcrResult {
         val gameName: String,
         val inliers: Int,
         val readings: Map<OcrField, Reading>,
+        val screen: ScreenInfo = ScreenInfo(),
     ) : OcrResult() {
         val confidentValues: Map<OcrField, Int>
             get() = readings.filterValues { it.confident && it.value != null }.mapValues { it.value.value!! }
