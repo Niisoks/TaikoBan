@@ -34,10 +34,10 @@ import kotlin.math.sin
 private val TitleInset = 70.dp
 
 /** A drum seen face on: coloured shell, ring of tacks, pale skin. */
-fun Modifier.drumFace(): Modifier = drawBehind {
+fun Modifier.drumFace(shell: Color = TaikoColors.Ka): Modifier = drawBehind {
     val radius = size.minDimension / 2
     drawCircle(TaikoColors.Ink, radius)
-    drawCircle(TaikoColors.Ka, radius * 0.90f)
+    drawCircle(shell, radius * 0.90f)
     repeat(12) {
         val angle = it * 2 * PI / 12
         val tack = center + Offset(cos(angle).toFloat(), sin(angle).toFloat()) * (radius * 0.79f)
@@ -47,12 +47,15 @@ fun Modifier.drumFace(): Modifier = drawBehind {
     drawCircle(TaikoColors.Skin, radius * 0.60f)
 }
 
-/** A page's title banner: dark festival curtain with a drum for a back button. */
+/**
+ * A page's title banner: dark festival curtain with a drum for a back button. Leave out [onBack] on
+ * the first page, which has nowhere to go back to.
+ */
 @Composable
 fun TaikoHeader(
     title: String,
-    backDescription: String,
-    onBack: () -> Unit,
+    backDescription: String? = null,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val curtain = TaikoColors.Don.darker(0.55f)
@@ -71,17 +74,19 @@ fun TaikoHeader(
             }
             .padding(bottom = 12.dp)
     ) {
-        Box(
-            Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 10.dp)
-                .size(58.dp)
-                .clip(CircleShape)
-                .drumFace()
-                .clickable(role = Role.Button, onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Default.ArrowBack, contentDescription = backDescription, tint = TaikoColors.Ink)
+        if (onBack != null) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 10.dp)
+                    .size(58.dp)
+                    .clip(CircleShape)
+                    .drumFace()
+                    .clickable(role = Role.Button, onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Default.ArrowBack, contentDescription = backDescription, tint = TaikoColors.Ink)
+            }
         }
         TaikoFitLabel(
             title,

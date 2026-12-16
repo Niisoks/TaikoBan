@@ -1,127 +1,207 @@
 package com.example.taikoban.screens
 
-import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
+import androidx.compose.foundation.gestures.snapping.SnapPositionInLayout
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.ui.platform.testTag
-import com.example.taikoban.ui.NavLocation
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.example.taikoban.R
+import com.example.taikoban.objects.Genre
+import com.example.taikoban.objects.ScoreBoardSong
+import com.example.taikoban.ui.NavLocation
 import com.example.taikoban.ui.common.TaikoCard
-import com.example.taikoban.ui.common.isScrollingDown
 import com.example.taikoban.ui.filterRow.FilterList
+import com.example.taikoban.ui.filterRow.filterListHeight
+import com.example.taikoban.ui.taiko.TaikoDrumButton
+import com.example.taikoban.ui.taiko.TaikoGenreBackground
+import com.example.taikoban.ui.taiko.TaikoGenreFade
+import com.example.taikoban.ui.taiko.TaikoGenreSign
+import com.example.taikoban.ui.taiko.TaikoHeader
 import com.example.taikoban.viewModels.LocalScoreBoardViewModel
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+/** One line of the list: the sign that starts a genre, or one of its songs. */
+private sealed class SongListRow(val key: String, val genre: Genre) {
+    class Sign(genre: Genre, val songs: Int) : SongListRow("genre_$genre", genre)
+    class Card(val board: ScoreBoardSong) : SongListRow("song_${board.song.uid}", board.song.genre)
+}
+
+/** How far into the list the genre is judged from. Less than the shortest section, so none get skipped. */
+private val GenreLine = 110.dp
+
+/**
+ * A little less than a sign plus one card can be at any text size: what's left on screen when the
+ * list is scrolled right to the end. Erring small means the last genre can always reach the top.
+ */
+private val LastSection = 190.dp
+
+/** How far a finger has to travel one way before the tabs react, so small wobbles don't flap them. */
+private val RevealDistance = 8.dp
+
+/** Keeps cards card shaped in landscape and on tablets. */
+private val MaxCardWidth = 480.dp
+
+/** Room for the drum button to float over without covering the last card. */
+private val DrumRoom = 112.dp
+
+/**
+ * Reveals the tabs on scrolling up and tucks them away on scrolling down. Only follows the finger:
+ * the snap at the end of a fling often creeps backwards, which would otherwise count as scrolling up.
+ */
+private class TabsScroll(private val threshold: Float, private val setRevealed: (Boolean) -> Unit) : NestedScrollConnection {
+    private var travelled = 0f
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (source == NestedScrollSource.Drag && available.y != 0f) {
+            if (travelled * available.y < 0) travelled = 0f // changed direction
+            travelled = (travelled + available.y).coerceIn(-threshold, threshold)
+            if (abs(travelled) >= threshold) setRevealed(travelled > 0) // finger moving down is scrolling up
+        }
+        return Offset.Zero
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SongListScreen(navController: NavController, viewModel: LocalScoreBoardViewModel = LocalScoreBoardViewModel()){
-    val list = viewModel.filteredScoreBoard.value
+    val songs = viewModel.filteredScoreBoard.value
+    val rows = remember(songs) {
+        songs.groupBy { it.song.genre }.toSortedMap().flatMap { (genre, boards) ->
+            listOf(SongListRow.Sign(genre, boards.size)) + boards.map { SongListRow.Card(it) }
+        }
+    }
+    val density = LocalDensity.current
     val selectedGenre = viewModel.selectedGenre
-    val localDensity = LocalDensity.current
     val verticalState = rememberLazyListState()
-    val horizontalState = rememberLazyListState()
-    val snapBehavior = rememberSnapFlingBehavior(lazyListState = verticalState)
+    // Snap to the top rather than the middle, otherwise short genres at either end can never be current.
+    val snapProvider = remember(verticalState) {
+        SnapLayoutInfoProvider(verticalState, SnapPositionInLayout { _, _, _ -> 0 })
+    }
+    val snapBehavior = rememberSnapFlingBehavior(snapProvider)
     val coroutine = rememberCoroutineScope()
+    var tabsRevealed by remember { mutableStateOf(false) }
+    val revealPx = with(density) { RevealDistance.toPx() }
+    val tabsScroll = remember(revealPx) { TabsScroll(revealPx) { tabsRevealed = it } }
 
-    val firstVisibleGenre by remember {
+    val genreLinePx = with(density) { GenreLine.roundToPx() }
+    val genreInView by remember(rows, genreLinePx) {
         derivedStateOf {
-            viewModel.filteredScoreBoard.value
-                .getOrNull(verticalState.firstVisibleItemIndex)?.song?.genre
+            val visible = verticalState.layoutInfo.visibleItemsInfo
+            val item = visible.firstOrNull { it.offset + it.size > genreLinePx } ?: visible.lastOrNull()
+            item?.let { rows.getOrNull(it.index)?.genre }
         }
     }
 
     LaunchedEffect(key1 = selectedGenre.value) {
-        selectedGenre.value?.let {genre ->
-            coroutine.launch {
-                verticalState.animateScrollToItem(list.indexOfFirst { it.song.genre == genre })
-            }
+        selectedGenre.value?.let { genre ->
+            val index = rows.indexOfFirst { it.genre == genre }
+            // A genre might have no songs.
+            if (index >= 0) coroutine.launch { verticalState.animateScrollToItem(index) }
             selectedGenre.value = null
         }
     }
-    LaunchedEffect(key1 = firstVisibleGenre) {
-        firstVisibleGenre?.let { viewModel.currentGenre.value = it }
+    LaunchedEffect(key1 = genreInView) {
+        genreInView?.let { viewModel.currentGenre.value = it }
     }
 
-    Box() {
-        LazyColumn(
+    Column(Modifier.fillMaxSize()) {
+        TaikoHeader(title = stringResource(R.string.songList))
+        BoxWithConstraints(
             Modifier
-                .fillMaxSize()
-                .testTag("songList"),
-            state = verticalState,
-            // Top padding keeps the first card clear of the genre bar. Using padding instead of a
-            // spacer item keeps LazyColumn indices identical to indices in `list`.
-            contentPadding = PaddingValues(top = 60.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            flingBehavior = snapBehavior
+                .weight(1f)
+                .fillMaxWidth()
+                .clipToBounds()
         ) {
-            items(
-                items = list,
-                key = { it.song.uid }
-            ) { it ->
-                TaikoCard(scoreBoardSong = it,
-                    onOpen = { difficulty ->
-                        navController.navigate(NavLocation.scoreBoard(it.song.uid, difficulty)) { launchSingleTop = true }
-                    },
-                    modifier = viewModel.cardWidth.value?.let{ Modifier.width(it)} ?: Modifier.onGloballyPositioned { card ->
-                        with (localDensity) {
-                            viewModel.cardWidth.value = card.size.width.toDp()
-                        }
+            val tabsHeight = filterListHeight()
+            val listTop = tabsHeight + 6.dp
+            // Enough space after the last song for its genre to scroll all the way up.
+            val endSpace = maxOf(maxHeight - listTop - LastSection, DrumRoom)
+
+            TaikoGenreBackground(viewModel.currentGenre.value, Modifier.matchParentSize())
+
+            LazyColumn(
+                Modifier
+                    .fillMaxSize()
+                    .nestedScroll(tabsScroll)
+                    .testTag("songList"),
+                state = verticalState,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = listTop, bottom = endSpace),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                flingBehavior = snapBehavior
+            ) {
+                items(
+                    items = rows,
+                    key = { it.key },
+                    contentType = { it::class }
+                ) { row ->
+                    when (row) {
+                        is SongListRow.Sign -> TaikoGenreSign(row.genre, row.songs)
+                        is SongListRow.Card -> TaikoCard(
+                            scoreBoardSong = row.board,
+                            you = viewModel.localUser,
+                            modifier = Modifier.widthIn(max = MaxCardWidth),
+                            onOpen = { difficulty ->
+                                navController.navigate(NavLocation.scoreBoard(row.board.song.uid, difficulty)) { launchSingleTop = true }
+                            }
+                        )
                     }
-                )
+                }
             }
-        }
 
-        val offset by animateIntOffsetAsState(
-            targetValue = if (verticalState.isScrollingDown()) {
-                IntOffset.Zero
-            } else {
-                IntOffset(0, -72)
-            },
-            label = "offset"
-        )
+            TaikoGenreFade(viewModel.currentGenre.value, listTop, Modifier.align(Alignment.TopCenter))
 
-        FilterList(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset { offset },
-            viewModel = viewModel,
-            state = horizontalState
-        )
+            FilterList(
+                current = viewModel.currentGenre.value,
+                revealed = tabsRevealed,
+                onSelect = {
+                    selectedGenre.value = it
+                    tabsRevealed = false // picked one, so tuck the rest away again
+                },
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
 
-        FloatingActionButton(
-            onClick = { navController.navigate(NavLocation.submitScore()) { launchSingleTop = true } },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(24.dp)
-        ) {
-            Icon(Icons.Default.Add, contentDescription = "Submit score")
+            TaikoDrumButton(
+                icon = Icons.Default.Add,
+                description = stringResource(R.string.submitScoreAction),
+                onClick = { navController.navigate(NavLocation.submitScore()) { launchSingleTop = true } },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+            )
         }
     }
 }

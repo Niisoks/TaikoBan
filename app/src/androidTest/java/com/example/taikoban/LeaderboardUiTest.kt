@@ -1,5 +1,6 @@
 package com.example.taikoban
 
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
@@ -16,8 +17,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import com.example.taikoban.ui.taiko.TaikoColors
+import com.example.taikoban.ui.taiko.darker
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -45,23 +47,34 @@ class LeaderboardUiTest {
     }
 
     @Test
-    fun statusBarColourIsPutBackOnTheSongList() {
+    fun statusBarMatchesTheBannerAcrossNavigation() {
         fun statusBar(): Int {
             var color = 0
             rule.runOnUiThread { color = rule.activity.window.statusBarColor }
             return color
         }
         rule.waitForIdle()
-        val original = statusBar()
+        val banner = TaikoColors.Don.darker(0.55f).toArgb()
+        assertEquals(banner, statusBar())
         openGurenge()
         scrollBoardTo(hasTestTag("submitForSong"))
         rule.onNodeWithTag("submitForSong").performClick()
         rule.onNodeWithContentDescription("Back").performClick()
         rule.waitForIdle()
-        assertNotEquals(original, statusBar()) // still on a page with a banner
+        assertEquals(banner, statusBar())
         rule.onNodeWithContentDescription("Back").performClick()
         rule.waitForIdle()
-        assertEquals(original, statusBar())
+        assertEquals(banner, statusBar())
+    }
+
+    @Test
+    fun boardCarriesTheGenresPatternButSubmittingDoesNot() {
+        openGurenge()
+        rule.onNodeWithTag("leaderboardBackground_ANIME").assertExists()
+        scrollBoardTo(hasTestTag("submitForSong"))
+        rule.onNodeWithTag("submitForSong").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("leaderboardBackground_ANIME").assertDoesNotExist()
     }
 
     @Test

@@ -1,81 +1,82 @@
 package com.example.taikoban.ui.common
 
-
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.taikoban.objects.DifficultyLevel
-import com.example.taikoban.objects.Genre.Companion.getColor
 import com.example.taikoban.objects.PassStatus
 import com.example.taikoban.objects.ScoreBoardEntry
 import com.example.taikoban.objects.ScoreBoardSong
 import com.example.taikoban.objects.SongDifficultyStatus
+import com.example.taikoban.objects.User
 import com.example.taikoban.ui.difficulty.DifficultyCardRow
+import com.example.taikoban.ui.taiko.TaikoBody
+import com.example.taikoban.ui.taiko.TaikoColors
+import com.example.taikoban.ui.taiko.TaikoLabel
+import com.example.taikoban.ui.taiko.TaikoShapes
+import com.example.taikoban.ui.taiko.genreSurface
+import com.example.taikoban.ui.taiko.taikoInset
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** A song in the list: framed in its genre's pattern, with white in the middle. */
 @Composable
 fun TaikoCard(
     modifier: Modifier = Modifier,
     scoreBoardSong: ScoreBoardSong,
+    /** The player whose own crowns are shown. */
+    you: User,
     /** Called with the difficulty that was tapped, or null for a tap anywhere else on the card. */
     onOpen: (DifficultyLevel?) -> Unit = {}
-    ){
-    Card(border = BorderStroke(3.dp, Color.Black.copy(alpha = 0.2f)),
-        modifier = modifier,
-        onClick = { onOpen(null) },
-        colors = CardDefaults.cardColors(containerColor = scoreBoardSong.song.genre.getColor())
+){
+    val song = scoreBoardSong.song
+    val entries = scoreBoardSong.scoreBoardEntries
+    val topCrowns = remember(entries) { getHighestScores(entries) }
+    val yourCrowns = remember(entries, you) { getHighestScoresOf(entries, you) }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(TaikoShapes.Panel)
+            .genreSurface(song.genre)
+            .border(4.dp, TaikoColors.Ink, TaikoShapes.Panel)
+            .clickable(role = Role.Button, onClick = { onOpen(null) })
+            .padding(4.dp)
     ) {
-        Card(
-            modifier = Modifier.padding(vertical = 4.dp, horizontal = 18.dp),
-            colors = CardDefaults.cardColors()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .taikoInset()
+                .padding(top = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier
-                    .background(Color.White)
-                    .padding(top = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                TaikoText(
-                    text = scoreBoardSong.song.artist,
-                    fontSize = 8.sp,
-                )
-                Spacer(modifier = Modifier.padding(2.dp))
-                TaikoText(
-                    scoreBoardSong.song.enName,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 18.sp,
-                    outlineSize = 15f,
-                    modifier = Modifier.padding(horizontal = 20.dp)
-                )
-                Spacer(modifier = Modifier.padding(2.dp))
-                TaikoText(
-                    scoreBoardSong.song.fromSeries,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                )
-                DifficultyCardRow(
-                    Modifier.padding(8.dp),
-                    difficulty = scoreBoardSong.song.difficultyRating,
-                    songDifficultyStatus = getHighestScores(scoreBoardSong.scoreBoardEntries),
-                    onSelect = { onOpen(it) }
-                )
+            TaikoBody(song.artist, fontSize = 11.sp, color = TaikoColors.Muted, textAlign = TextAlign.Center)
+            TaikoLabel(song.enName, Modifier.padding(horizontal = 12.dp), fontSize = 22.sp, outline = 5.dp)
+            if (song.fromSeries.isNotBlank()) {
+                TaikoBody(song.fromSeries, fontSize = 12.sp, textAlign = TextAlign.Center)
             }
+            DifficultyCardRow(
+                Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                difficulty = song.difficultyRating,
+                songDifficultyStatus = topCrowns,
+                yourDifficultyStatus = yourCrowns,
+                onSelect = { onOpen(it) }
+            )
         }
-
     }
 }
+
+/** [getHighestScores], counting only [user]'s plays. */
+fun getHighestScoresOf(scoreBoardEntries: List<ScoreBoardEntry>, user: User): SongDifficultyStatus =
+    getHighestScores(scoreBoardEntries.filter { it.user.uid == user.uid }.toMutableList())
 
 // Is this what the mythical use-case is for?
 fun getHighestScores(scoreBoardEntries: MutableList<ScoreBoardEntry>): SongDifficultyStatus {

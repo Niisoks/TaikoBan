@@ -96,4 +96,10 @@
     <string name="crownYoursDescription">Your best: %1$s</string>
     <string name="crownTopDescription">Best overall: %1$s</string>
     <string name="noCrown">No crown</string>
+    <string name="songList">Song List</string>
+    <string name="submitScoreAction">Submit score</string>
+    <plurals name="songCount">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
 </resources>

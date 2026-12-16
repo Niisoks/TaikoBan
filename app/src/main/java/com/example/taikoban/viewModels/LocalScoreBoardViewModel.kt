@@ -2,7 +2,6 @@ package com.example.taikoban.viewModels
 
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.ViewModel
 import com.example.taikoban.objects.Difficulty
 import com.example.taikoban.objects.DifficultyLevel
@@ -21,9 +20,8 @@ class LocalScoreBoardViewModel : ViewModel(){
     val filteredScoreBoard: MutableState<List<ScoreBoardSong>> = mutableStateOf(listOf())
 
     val currentGenre: MutableState<Genre> = mutableStateOf(Genre.POP)
-    val selectedGenre: MutableState<Genre?> = mutableStateOf(Genre.POP)
-
-    val cardWidth: MutableState<Dp?> = mutableStateOf(null)
+    /** A tapped genre waiting to be scrolled to. */
+    val selectedGenre: MutableState<Genre?> = mutableStateOf(null)
 
     val testSong = ScoreBoardSong(
         Song("testSong", "Dragon Ball Z Opening", "ドラゴンボールZ オープニング", Difficulty(3, 5, 6, 8, 9), "Hironobu Kageyama", "Dragon Ball Z", Genre.ANIME),

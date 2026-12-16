@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -80,6 +81,8 @@ class SubmitScoreUiTest {
 
         // Back on the song list: open Gurenge's leaderboard and find the new entry.
         rule.onNodeWithTag("songList").performScrollToNode(hasText("Gurenge"))
+        // The song's own card has picked up the crown.
+        rule.onAllNodes(hasContentDescription("Your best: Full Combo", substring = true)).onFirst().assertExists()
         rule.onAllNodesWithText("Gurenge").onFirst().performClick()
         rule.onNodeWithTag("leaderboard").performScrollToNode(hasTestTag("standing_local"))
         rule.onNodeWithTag("standing_local").assertIsDisplayed()

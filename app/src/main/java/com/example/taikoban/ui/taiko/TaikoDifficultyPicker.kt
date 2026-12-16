@@ -1,5 +1,6 @@
 package com.example.taikoban.ui.taiko
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.taikoban.objects.Difficulty
 import com.example.taikoban.objects.DifficultyLevel
 import com.example.taikoban.objects.PassStatus
 import com.example.taikoban.objects.Song
@@ -41,6 +43,21 @@ fun TaikoDifficultyPicker(
             scroll.animateScrollTo(scroll.maxValue * index / (levels.size - 1))
         }
     }
+    TaikoDifficultyCards(song.difficultyRating, levels, selected, onSelect, scroll, modifier, crownFor, yourCrownFor)
+}
+
+/** A row of difficulty cards for [levels]. With nothing [selected], none of them glow or step back. */
+@Composable
+fun TaikoDifficultyCards(
+    difficulty: Difficulty,
+    levels: List<DifficultyLevel>,
+    selected: DifficultyLevel?,
+    onSelect: (DifficultyLevel) -> Unit,
+    scroll: ScrollState,
+    modifier: Modifier = Modifier,
+    crownFor: (DifficultyLevel) -> PassStatus = { PassStatus.FAIL },
+    yourCrownFor: ((DifficultyLevel) -> PassStatus)? = null,
+) {
     Row(modifier.horizontalScroll(scroll)) {
         levels.forEach { level ->
             val isSelected = level == selected
@@ -49,7 +66,7 @@ fun TaikoDifficultyPicker(
                     modifier = Modifier
                         .alpha(if (selected == null || isSelected) 1f else 0.5f)
                         .testTag("difficulty_$level"),
-                    difficulty = song.difficultyRating.ratingFor(level)!!,
+                    difficulty = difficulty.ratingFor(level)!!,
                     difficultyLevel = level,
                     passStatus = crownFor(level),
                     yourPassStatus = yourCrownFor?.invoke(level),
