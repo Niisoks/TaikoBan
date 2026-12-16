@@ -44,6 +44,7 @@ import com.example.taikoban.objects.leaderboard
 import com.example.taikoban.objects.ratingFor
 import com.example.taikoban.ui.NavLocation
 import com.example.taikoban.ui.common.getHighestScores
+import com.example.taikoban.ui.common.getHighestScoresOf
 import com.example.taikoban.ui.taiko.TaikoBody
 import com.example.taikoban.ui.taiko.TaikoBubble
 import com.example.taikoban.ui.taiko.TaikoButton
@@ -65,6 +66,7 @@ import com.example.taikoban.ui.taiko.TaikoStatRow
 import com.example.taikoban.ui.taiko.TaikoStatTile
 import com.example.taikoban.ui.taiko.TaikoTab
 import com.example.taikoban.ui.taiko.festivalGround
+import com.example.taikoban.ui.taiko.genreGround
 import com.example.taikoban.ui.taiko.label
 import com.example.taikoban.ui.taiko.tileColor
 import com.example.taikoban.viewModels.LocalScoreBoardViewModel
@@ -83,10 +85,13 @@ fun SongScoreboardScreen(
     songUid: String,
     initialDifficulty: DifficultyLevel? = null,
 ) {
+    val songBoard = viewModel.scoreBoard.value.firstOrNull { it.song.uid == songUid }
+    val genre = songBoard?.song?.genre
     Column(
         Modifier
             .fillMaxSize()
-            .festivalGround()
+            .testTag("leaderboardBackground_$genre")
+            .then(if (genre != null) Modifier.genreGround(genre) else Modifier.festivalGround())
     ) {
         TaikoHeader(
             title = stringResource(R.string.leaderboard),
@@ -94,7 +99,6 @@ fun SongScoreboardScreen(
             // By route rather than just popping, so a double tap can't pop the song list as well.
             onBack = { navController.popBackStack(NavLocation.SCOREBOARD.route, inclusive = true) },
         )
-        val songBoard = viewModel.scoreBoard.value.firstOrNull { it.song.uid == songUid }
         if (songBoard == null) {
             Box(Modifier.padding(16.dp)) {
                 TaikoBubble { TaikoBody(stringResource(R.string.songNotFound), textAlign = TextAlign.Center) }
@@ -143,9 +147,7 @@ private fun LeaderboardContent(
     val board = remember(entries, difficulty, controller) { entries.leaderboard(difficulty, controller) }
     // Across every controller: the filter only narrows the rankings.
     val topCrowns = remember(entries) { getHighestScores(entries) }
-    val yourCrowns = remember(entries, you) {
-        getHighestScores(entries.filter { it.user.uid == you.uid }.toMutableList())
-    }
+    val yourCrowns = remember(entries, you) { getHighestScoresOf(entries, you) }
 
     LazyColumn(
         modifier = modifier

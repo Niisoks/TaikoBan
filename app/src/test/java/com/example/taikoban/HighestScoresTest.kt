@@ -6,6 +6,7 @@ import com.example.taikoban.objects.Score
 import com.example.taikoban.objects.ScoreBoardEntry
 import com.example.taikoban.objects.User
 import com.example.taikoban.ui.common.getHighestScores
+import com.example.taikoban.ui.common.getHighestScoresOf
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -35,6 +36,19 @@ class HighestScoresTest {
             entry(PassStatus.FULL_COMBO, DifficultyLevel.EXTREME),
         )
         assertEquals(PassStatus.DONDER_FULL_COMBO, getHighestScores(entries).extreme)
+    }
+
+    @Test
+    fun yourCrownsIgnoreEveryoneElsesPlays() {
+        val you = User("you", "You", null)
+        val entries = mutableListOf(
+            entry(PassStatus.DONDER_FULL_COMBO, DifficultyLevel.EXTREME),
+            entry(PassStatus.PASS, DifficultyLevel.EXTREME).copy(user = you),
+            entry(PassStatus.FULL_COMBO, DifficultyLevel.HARD),
+        )
+        val yours = getHighestScoresOf(entries, you)
+        assertEquals(PassStatus.PASS, yours.extreme)
+        assertEquals(PassStatus.FAIL, yours.hard)
     }
 
     @Test
