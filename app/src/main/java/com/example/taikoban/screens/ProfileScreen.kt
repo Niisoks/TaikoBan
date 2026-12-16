@@ -1,0 +1,339 @@
+package com.example.taikoban.screens
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
+import com.example.taikoban.R
+import com.example.taikoban.objects.DifficultyLevel
+import com.example.taikoban.objects.DifficultyLevel.Companion.icon
+import com.example.taikoban.objects.DifficultyLevel.Companion.name
+import com.example.taikoban.objects.Genre
+import com.example.taikoban.objects.Genre.Companion.getColor
+import com.example.taikoban.objects.Genre.Companion.getName
+import com.example.taikoban.objects.PassStatus
+import com.example.taikoban.objects.Profile
+import com.example.taikoban.objects.ProfileStats
+import com.example.taikoban.objects.ScoreRank
+import com.example.taikoban.objects.Song
+import com.example.taikoban.objects.profileStats
+import com.example.taikoban.ui.NavLocation
+import com.example.taikoban.ui.taiko.TaikoBody
+import com.example.taikoban.ui.taiko.TaikoBubble
+import com.example.taikoban.ui.taiko.TaikoButton
+import com.example.taikoban.ui.taiko.TaikoColors
+import com.example.taikoban.ui.taiko.TaikoCrownIcon
+import com.example.taikoban.ui.taiko.TaikoFitLabel
+import com.example.taikoban.ui.taiko.TaikoGenreMeter
+import com.example.taikoban.ui.taiko.TaikoGrid
+import com.example.taikoban.ui.taiko.TaikoHeader
+import com.example.taikoban.ui.taiko.TaikoLabel
+import com.example.taikoban.ui.taiko.TaikoPanel
+import com.example.taikoban.ui.taiko.TaikoPlayRow
+import com.example.taikoban.ui.taiko.TaikoPlayerPicture
+import com.example.taikoban.ui.taiko.TaikoRankBadge
+import com.example.taikoban.ui.taiko.TaikoShapes
+import com.example.taikoban.ui.taiko.TaikoStatTile
+import com.example.taikoban.ui.taiko.TaikoTag
+import com.example.taikoban.ui.taiko.TaikoTextField
+import com.example.taikoban.ui.taiko.festivalGround
+import com.example.taikoban.ui.taiko.label
+import com.example.taikoban.ui.taiko.tileColor
+import com.example.taikoban.viewModels.LocalScoreBoardViewModel
+import java.text.DateFormat
+import java.text.NumberFormat
+import java.util.Date
+
+/** The crowns worth collecting, left to right. */
+private val CollectableCrowns = listOf(PassStatus.PASS, PassStatus.FULL_COMBO, PassStatus.DONDER_FULL_COMBO)
+
+private val MaxPageWidth = 560.dp
+private val PictureSize = 196.dp
+
+@Composable
+fun ProfileScreen(navController: NavController, viewModel: LocalScoreBoardViewModel) {
+    val profile by viewModel.profile
+    val you = viewModel.localUser
+    val songs = viewModel.scoreBoard.value
+    // Only who you are and your scores matter to the stats, not what you're called or look like.
+    val stats = remember(songs, you.uid) { songs.profileStats(you) }
+
+    fun openBoard(song: Song, difficulty: DifficultyLevel) {
+        navController.navigate(NavLocation.scoreBoard(song.uid, difficulty)) { launchSingleTop = true }
+    }
+
+    fun customise() {
+        navController.navigate(NavLocation.CUSTOMISE.route) { launchSingleTop = true }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .festivalGround()
+    ) {
+        TaikoHeader(
+            title = stringResource(R.string.profile),
+            backDescription = stringResource(R.string.back),
+            onBack = { navController.popBackStack(NavLocation.PROFILE.route, inclusive = true) },
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .testTag("profile"),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = MaxPageWidth)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val customiseAvatar = stringResource(R.string.customiseAvatar)
+                TaikoPlayerPicture(
+                    you.mochi,
+                    Modifier
+                        .size(PictureSize)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = ::customise)
+                        .semantics { contentDescription = customiseAvatar }
+                        .testTag("profilePortrait"),
+                )
+                TaikoFitLabel(you.name, Modifier.fillMaxWidth(), fontSize = 32.sp, outline = 6.dp)
+                TaikoButton(
+                    stringResource(R.string.customise),
+                    onClick = ::customise,
+                    color = TaikoColors.Ka,
+                    studded = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("customise"),
+                )
+                PlayerPanel(profile, stats, onRename = viewModel::setName)
+                RecordsPanel(stats)
+                CrownsPanel(stats)
+                RanksPanel(stats)
+                GenresPanel(stats)
+                BestPlacesPanel(stats, ::openBoard)
+                RecentPlaysPanel(stats, ::openBoard)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerPanel(profile: Profile, stats: ProfileStats, onRename: (String) -> Unit) {
+    TaikoPanel(stringResource(R.string.player), TaikoColors.Teal) {
+        TaikoTextField(
+            value = profile.name,
+            onValueChange = onRename,
+            placeholder = stringResource(R.string.namePlaceholder),
+            modifier = Modifier.testTag("nameField"),
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {},
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TaikoBody(stringResource(R.string.mainController), Modifier.weight(1f).padding(end = 8.dp))
+            val controller = stats.mainController
+            if (controller == null) TaikoBody(stringResource(R.string.notYet), color = TaikoColors.Muted)
+            else TaikoTag(stringResource(controller.label()), controller.tileColor())
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {},
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TaikoBody(stringResource(R.string.favouriteGenre), Modifier.weight(1f).padding(end = 8.dp))
+            val genre = stats.favouriteGenre
+            if (genre == null) TaikoBody(stringResource(R.string.notYet), color = TaikoColors.Muted)
+            else TaikoTag(stringResource(genre.getName()), genre.getColor())
+        }
+    }
+}
+
+@Composable
+private fun RecordsPanel(stats: ProfileStats) {
+    TaikoPanel(stringResource(R.string.records), TaikoColors.Don) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TaikoStatTile(
+                stringResource(R.string.songsPlayed),
+                stringResource(R.string.outOf, stats.songsPlayed, stats.totalSongs),
+                TaikoColors.Teal,
+                Modifier.weight(1f),
+            )
+            TaikoStatTile(stringResource(R.string.plays), stats.plays.toString(), TaikoColors.Purple, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TaikoStatTile(
+                stringResource(R.string.firstPlaces),
+                stats.firstPlaces.toString(),
+                TaikoColors.Amber,
+                Modifier.weight(1f),
+            )
+            TaikoStatTile(
+                stringResource(R.string.averageAccuracy),
+                stats.averageAccuracy?.let { stringResource(R.string.accuracyValue, it) } ?: "-",
+                TaikoColors.Green,
+                Modifier.weight(1f),
+            )
+        }
+        // A tile rather than a row, as tiles shrink long numbers instead of wrapping them.
+        TaikoStatTile(
+            stringResource(R.string.totalScore),
+            NumberFormat.getIntegerInstance().format(stats.totalScore),
+            TaikoColors.Don,
+            Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun CrownsPanel(stats: ProfileStats) {
+    TaikoPanel(stringResource(R.string.crown), TaikoColors.Amber) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1.5f))
+            CollectableCrowns.forEach { status ->
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { TaikoCrownIcon(status, 38.dp) }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            DifficultyLevel.values().forEachIndexed { index, level ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(TaikoShapes.Inset)
+                        .background(if (index % 2 == 0) TaikoColors.Stripe else TaikoColors.StripeLight)
+                        .padding(vertical = 2.dp)
+                        .semantics(mergeDescendants = true) {},
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(Modifier.weight(1.5f), verticalAlignment = Alignment.CenterVertically) {
+                        Image(painterResource(level.icon()), contentDescription = null, modifier = Modifier.size(38.dp))
+                        TaikoFitLabel(
+                            stringResource(level.name()),
+                            Modifier.weight(1f),
+                            fontSize = 13.sp,
+                            outline = 3.dp,
+                            textAlign = TextAlign.Start,
+                        )
+                    }
+                    CollectableCrowns.forEach { status ->
+                        TaikoLabel(
+                            (stats.crowns[level]?.get(status) ?: 0).toString(),
+                            Modifier.weight(1f),
+                            fontSize = 19.sp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RanksPanel(stats: ProfileStats) {
+    TaikoPanel(stringResource(R.string.scoreRanks), TaikoColors.Purple) {
+        TaikoGrid(ScoreRank.values().reversed(), minCellWidth = 68.dp) { rank, modifier ->
+            Column(
+                modifier
+                    .padding(vertical = 4.dp)
+                    .semantics(mergeDescendants = true) {},
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                TaikoRankBadge(rank, size = 46.dp)
+                TaikoBody(stringResource(rank.label()), fontSize = 9.sp, textAlign = TextAlign.Center)
+                TaikoLabel((stats.ranks[rank] ?: 0).toString(), fontSize = 19.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GenresPanel(stats: ProfileStats) {
+    TaikoPanel(stringResource(R.string.genres), TaikoColors.Green) {
+        Genre.values().forEach { genre ->
+            val progress = stats.genres.getValue(genre)
+            TaikoGenreMeter(genre, progress.played, progress.songs)
+        }
+    }
+}
+
+@Composable
+private fun BestPlacesPanel(stats: ProfileStats, onOpen: (Song, DifficultyLevel) -> Unit) {
+    TaikoPanel(stringResource(R.string.bestPlaces), TaikoColors.Gold) {
+        if (stats.bestPlacements.isEmpty()) NothingYet()
+        stats.bestPlacements.forEach { placement ->
+            val score = placement.standing.score
+            TaikoPlayRow(
+                song = placement.song,
+                score = score,
+                caption = stringResource(R.string.outOfPlayers, placement.standing.position, placement.players),
+                position = placement.standing.position,
+                onClick = { onOpen(placement.song, score.difficultyLevel) },
+                modifier = Modifier.testTag("placement"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecentPlaysPanel(stats: ProfileStats, onOpen: (Song, DifficultyLevel) -> Unit) {
+    TaikoPanel(stringResource(R.string.recentPlays), TaikoColors.Orange) {
+        if (stats.recentPlays.isEmpty()) NothingYet()
+        stats.recentPlays.forEach { play ->
+            val date = remember(play.entry.submittedAt) {
+                play.entry.submittedAt?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)) }
+            }
+            TaikoPlayRow(
+                song = play.song,
+                score = play.entry.score,
+                caption = date.orEmpty(),
+                onClick = { onOpen(play.song, play.entry.score.difficultyLevel) },
+                modifier = Modifier.testTag("recentPlay"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun NothingYet() {
+    TaikoBubble {
+        TaikoBody(stringResource(R.string.noPlaysYet), textAlign = TextAlign.Center)
+    }
+}

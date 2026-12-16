@@ -1,6 +1,7 @@
 package com.example.taikoban.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
 import androidx.compose.foundation.gestures.snapping.SnapPositionInLayout
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -11,10 +12,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.runtime.Composable
@@ -27,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -35,6 +39,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.taikoban.R
@@ -49,6 +56,7 @@ import com.example.taikoban.ui.taiko.TaikoGenreBackground
 import com.example.taikoban.ui.taiko.TaikoGenreFade
 import com.example.taikoban.ui.taiko.TaikoGenreSign
 import com.example.taikoban.ui.taiko.TaikoHeader
+import com.example.taikoban.ui.taiko.TaikoPlayerPicture
 import com.example.taikoban.viewModels.LocalScoreBoardViewModel
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -138,7 +146,23 @@ fun SongListScreen(navController: NavController, viewModel: LocalScoreBoardViewM
     }
 
     Column(Modifier.fillMaxSize()) {
-        TaikoHeader(title = stringResource(R.string.songList))
+        TaikoHeader(
+            title = stringResource(R.string.songList),
+            trailing = {
+                val openProfile = stringResource(R.string.openProfile)
+                TaikoPlayerPicture(
+                    viewModel.localUser.mochi,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button) {
+                            navController.navigate(NavLocation.PROFILE.route) { launchSingleTop = true }
+                        }
+                        .semantics { contentDescription = openProfile }
+                        .testTag("profileButton"),
+                )
+            },
+        )
         BoxWithConstraints(
             Modifier
                 .weight(1f)

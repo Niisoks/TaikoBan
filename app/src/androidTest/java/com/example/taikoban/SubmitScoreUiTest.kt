@@ -24,7 +24,11 @@ import org.junit.Test
 
 class SubmitScoreUiTest {
 
-    @get:Rule
+    // These expect the default name.
+    @get:Rule(order = 0)
+    val keepProfile = KeepProfileRule()
+
+    @get:Rule(order = 1)
     val rule = createAndroidComposeRule<MainActivity>()
 
     private fun openFormAndPickGurenge() {
