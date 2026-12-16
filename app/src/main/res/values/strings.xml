@@ -54,7 +54,9 @@
     <string name="photoRecognised">%1$s: filled %2$d of %3$d numbers. Check the highlighted fields.</string>
     <string name="photoNotRecognised">Couldn\'t find a results screen in this photo. Enter the numbers by hand.</string>
     <string name="photoFailed">Couldn\'t read the photo: %1$s</string>
-    <string name="soulGauge" formatted="false">Soul Gauge % (optional)</string>
+    <string name="soulGauge">Soul Gauge</string>
+    <string name="results">Results</string>
+    <string name="checkFromPhoto">From photo, check!</string>
     <string name="photoDifficulty">Difficulty: %1$s (pick a song to confirm)</string>
     <string name="photoRank">Score rank: %1$s</string>
     <string name="photoNewBest">New best by %1$d</string>
