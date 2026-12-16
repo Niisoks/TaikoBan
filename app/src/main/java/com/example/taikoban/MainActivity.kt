@@ -1,5 +1,6 @@
 package com.example.taikoban
 
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -25,6 +26,9 @@ import com.example.taikoban.objects.DifficultyLevel
 import com.example.taikoban.data.LocalDatabase
 import com.example.taikoban.data.PreferencesProfileStore
 import com.example.taikoban.data.RoomScoreStore
+import com.example.taikoban.data.RoomSongStore
+import com.example.taikoban.screens.ADDED_SONG_UID
+import com.example.taikoban.screens.AddSongScreen
 import com.example.taikoban.screens.CustomiseAvatarScreen
 import com.example.taikoban.screens.ProfileScreen
 import com.example.taikoban.screens.SongListScreen
@@ -42,7 +46,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Before the first frame, so there's no flash of the default profile.
         scoreBoardViewModel.useProfileStore(PreferencesProfileStore(this))
-        scoreBoardViewModel.useScoreStore(RoomScoreStore(LocalDatabase.get(this).scores()))
+        val database = LocalDatabase.get(this)
+        scoreBoardViewModel.useScoreStore(RoomScoreStore(database.scores()))
+        scoreBoardViewModel.useSongStore(RoomSongStore(database.songs()))
         setContent {
             val navController = rememberNavController()
             // Scoped to the activity, so rotating doesn't throw away submitted scores.
@@ -84,6 +90,31 @@ class MainActivity : ComponentActivity() {
                                 viewModel,
                                 initialSongUid = entry.arguments?.getString(NavLocation.SONG_UID),
                                 initialDifficulty = entry.difficulty(),
+                                savedState = entry.savedStateHandle,
+                                onAddSong = { title, photo ->
+                                    navController.navigate(NavLocation.addSong(title, photo)) { launchSingleTop = true }
+                                },
+                            )
+                        }
+                        composable(
+                            NavLocation.ADD_SONG.route,
+                            arguments = listOf(
+                                optionalArgument(NavLocation.TITLE),
+                                optionalArgument(NavLocation.PHOTO),
+                            )
+                        ){ entry ->
+                            // By route, so a double tap can't pop the submit form as well.
+                            fun close() = navController.popBackStack(NavLocation.ADD_SONG.route, inclusive = true)
+                            AddSongScreen(
+                                viewModel,
+                                onBack = { close() },
+                                onAdded = { song ->
+                                    // The submit form picks this up and selects the song.
+                                    navController.previousBackStackEntry?.savedStateHandle?.set(ADDED_SONG_UID, song.uid)
+                                    close()
+                                },
+                                initialTitle = entry.arguments?.getString(NavLocation.TITLE),
+                                initialPhoto = entry.arguments?.getString(NavLocation.PHOTO)?.let(Uri::parse),
                             )
                         }
                     }

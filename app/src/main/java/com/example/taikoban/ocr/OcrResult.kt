@@ -1,5 +1,6 @@
 package com.example.taikoban.ocr
 
+import android.graphics.Bitmap
 import com.example.taikoban.objects.DifficultyLevel
 import com.example.taikoban.objects.PassStatus
 import com.example.taikoban.objects.ScoreRank
@@ -55,4 +56,14 @@ sealed class OcrResult {
     data class NotRecognised(val bestInliers: Int) : OcrResult()
 
     data class Failed(val message: String) : OcrResult()
+}
+
+/** What a results photo gives a song that isn't in the list yet. */
+sealed class NewSongPhoto {
+    /** [title] is the title bar cropped around the title, for a text reader; null if none was found. */
+    data class Recognised(val gameName: String, val title: Bitmap?) : NewSongPhoto()
+
+    object NotRecognised : NewSongPhoto()
+
+    data class Failed(val message: String) : NewSongPhoto()
 }

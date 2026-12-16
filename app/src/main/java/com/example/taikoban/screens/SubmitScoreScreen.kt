@@ -1,14 +1,8 @@
 package com.example.taikoban.screens
 
-import android.content.Context
-import android.graphics.BitmapFactory
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,12 +22,10 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -42,9 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -53,7 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.taikoban.R
@@ -84,6 +73,9 @@ import com.example.taikoban.ui.taiko.TaikoPanel
 import com.example.taikoban.ui.taiko.TaikoRankBadge
 import com.example.taikoban.ui.taiko.TaikoShapes
 import com.example.taikoban.ui.taiko.TaikoTextField
+import com.example.taikoban.ui.taiko.TaikoPhotoPanel
+import com.example.taikoban.ui.taiko.TaikoUnverifiedMark
+import com.example.taikoban.ui.common.rememberPhotoPicker
 import com.example.taikoban.ui.taiko.taikoFrame
 import com.example.taikoban.ui.taiko.taikoInset
 import com.example.taikoban.ui.NavLocation
@@ -97,9 +89,6 @@ import com.example.taikoban.viewModels.PhotoDetail
 import com.example.taikoban.viewModels.PhotoStatus
 import com.example.taikoban.viewModels.SubmitScoreViewModel
 import com.example.taikoban.viewModels.valueOf
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -108,11 +97,23 @@ fun SubmitScoreScreen(
     scoreBoardViewModel: LocalScoreBoardViewModel,
     initialSongUid: String? = null,
     initialDifficulty: DifficultyLevel? = null,
+    /** This screen's back stack entry's state, where the add song screen leaves the song it added. */
+    savedState: SavedStateHandle? = null,
+    /** Opens the add song screen with what was searched for and the photo, if there is one. */
+    onAddSong: (title: String, photo: Uri?) -> Unit = { _, _ -> },
     formViewModel: SubmitScoreViewModel = viewModel()
 ) {
     LaunchedEffect(initialSongUid, initialDifficulty) {
         val initialSong = scoreBoardViewModel.scoreBoard.value.firstOrNull { it.song.uid == initialSongUid }?.song
         if (initialSong != null) formViewModel.prefill(initialSong, initialDifficulty)
+    }
+    // Back from adding a song: pick it.
+    LaunchedEffect(savedState) {
+        savedState?.getStateFlow<String?>(ADDED_SONG_UID, null)?.collect { uid ->
+            if (uid == null) return@collect
+            scoreBoardViewModel.songs.firstOrNull { it.uid == uid }?.let(formViewModel::selectSong)
+            savedState[ADDED_SONG_UID] = null
+        }
     }
     val form = formViewModel.form
     val songs = scoreBoardViewModel.scoreBoard.value.map { it.song }
@@ -121,19 +122,11 @@ fun SubmitScoreScreen(
 
     val context = LocalContext.current
     var photoUri by rememberSaveable { mutableStateOf<Uri?>(null) }
-    var pendingCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
-    fun readPhoto(uri: Uri) {
+    val photos = rememberPhotoPicker { uri ->
         photoUri = uri
         val reader = ScoreImageReader.get(context)
-        val currentSongs = scoreBoardViewModel.scoreBoard.value.map { it.song }
+        val currentSongs = scoreBoardViewModel.songs
         formViewModel.readPhoto(currentSongs) { reader.read(uri, currentSongs.map { it.jpName }) }
-    }
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
-        val uri = pendingCameraUri
-        if (saved && uri != null) readPhoto(uri)
-    }
-    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) readPhoto(uri)
     }
 
     Column(
@@ -160,14 +153,8 @@ fun SubmitScoreScreen(
                 difficulty = form.difficulty.takeIf { form.song == null && PhotoDetail.DIFFICULTY in details },
                 rank = form.scoreRank,
                 increase = form.bestScoreIncrease,
-                onCamera = {
-                    val uri = newPhotoUri(context)
-                    pendingCameraUri = uri
-                    cameraLauncher.launch(uri)
-                },
-                onGallery = {
-                    galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                },
+                onCamera = photos.camera,
+                onGallery = photos.gallery,
             )
 
             // --- Song ---
@@ -196,6 +183,14 @@ fun SubmitScoreScreen(
                     formViewModel.searchResults(songs).forEach { result ->
                         SongResult(result) { formViewModel.selectSong(result) }
                     }
+                    TaikoButton(
+                        stringResource(R.string.addSongAction),
+                        onClick = { onAddSong(formViewModel.query.trim(), photoUri) },
+                        color = TaikoColors.Green,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("addSong"),
+                    )
                 } else {
                     TaikoSongInfo(song) {
                         TaikoButton(
@@ -276,10 +271,6 @@ private fun PhotoPanel(
     onCamera: () -> Unit,
     onGallery: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val thumbnail by produceState<ImageBitmap?>(null, photoUri) {
-        value = photoUri?.let { uri -> withContext(Dispatchers.IO) { loadThumbnail(context, uri) } }
-    }
     val message = when (status) {
         PhotoStatus.None -> stringResource(R.string.photoHint)
         PhotoStatus.Reading -> stringResource(R.string.photoReading)
@@ -289,41 +280,7 @@ private fun PhotoPanel(
             is OcrResult.Failed -> stringResource(R.string.photoFailed, r.message)
         }
     }
-    TaikoPanel(title = stringResource(R.string.photo), color = TaikoColors.Orange) {
-        thumbnail?.let {
-            Image(
-                bitmap = it,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(160.dp)
-                    .clip(TaikoShapes.Control)
-                    .border(4.dp, TaikoColors.Ink, TaikoShapes.Control),
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TaikoButton(
-                stringResource(R.string.takePhoto), onCamera,
-                color = TaikoColors.Don,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("takePhoto"),
-            )
-            TaikoButton(
-                stringResource(R.string.pickPhoto), onGallery,
-                color = TaikoColors.Ka,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("pickPhoto"),
-            )
-        }
-        TaikoBubble {
-            if (status == PhotoStatus.Reading) {
-                CircularProgressIndicator(Modifier.size(20.dp), color = TaikoColors.Don, strokeWidth = 3.dp)
-            }
-            TaikoBody(message, modifier = Modifier.testTag("photoStatus"), textAlign = TextAlign.Center)
-        }
+    TaikoPhotoPanel(photoUri, message, reading = status == PhotoStatus.Reading, onCamera, onGallery) {
         PhotoExtras(difficulty, rank, increase)
     }
 }
@@ -367,7 +324,10 @@ private fun SongResult(song: Song, onClick: () -> Unit) {
                 .padding(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            TaikoLabel(song.enName, fontSize = 18.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                TaikoLabel(song.enName, fontSize = 18.sp)
+                if (!song.verification.isVerified) TaikoUnverifiedMark(size = 18.dp)
+            }
             TaikoBody(song.jpName, fontSize = 12.sp, color = TaikoColors.Muted, textAlign = TextAlign.Center)
         }
     }
@@ -486,17 +446,8 @@ private fun ResultsPanel(viewModel: SubmitScoreViewModel) {
     }
 }
 
-private fun loadThumbnail(context: Context, uri: Uri): ImageBitmap? = runCatching {
-    val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
-    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }?.asImageBitmap()
-}.getOrNull()
-
-/** A fresh cache file + FileProvider URI for the camera app to write into. */
-private fun newPhotoUri(context: Context): Uri {
-    val dir = File(context.cacheDir, "photos").apply { mkdirs() }
-    val file = File(dir, "results_${System.currentTimeMillis()}.jpg")
-    return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-}
+/** Key in the submit screen's saved state for the uid of a song just added. */
+const val ADDED_SONG_UID = "addedSongUid"
 
 @StringRes
 private fun FormProblem.message(): Int = when (this) {

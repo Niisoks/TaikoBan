@@ -11,6 +11,7 @@ import com.example.taikoban.data.Account
 import com.example.taikoban.data.ProfileStore
 import com.example.taikoban.data.SavedScore
 import com.example.taikoban.data.ScoreStore
+import com.example.taikoban.data.SongStore
 import com.example.taikoban.objects.Genre
 import com.example.taikoban.objects.MAX_NAME_LENGTH
 import com.example.taikoban.objects.MochiLook
@@ -22,9 +23,10 @@ import com.example.taikoban.objects.Score
 import com.example.taikoban.objects.ScoreBoardEntry
 import com.example.taikoban.objects.ScoreBoardSong
 import com.example.taikoban.objects.Song
+import com.example.taikoban.objects.SongForm
+import com.example.taikoban.objects.toSong
 import com.example.taikoban.objects.User
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import java.util.UUID
 
 class LocalScoreBoardViewModel : ViewModel(){
@@ -61,12 +63,10 @@ class LocalScoreBoardViewModel : ViewModel(){
     /** Everyone else's plays: placeholders until there's a backend. */
     private val othersBoard: List<ScoreBoardSong> = generateTestScoreBoard()
 
-    private var scoreStore: ScoreStore? = null
-    private var storeScope: CoroutineScope? = null
-    /** What [scoreStore] last said it holds. */
-    private var stored: List<SavedScore> = emptyList()
-    /** Submitted but not saved yet. With no store, this is where scores stay. */
-    private val notYetStored = mutableListOf<SavedScore>()
+    /** Your scores: saved ones plus any still being saved. */
+    private val yourScores = LocalList<SavedScore>({ it.id }, ::showScores)
+    /** Songs players added on this device. */
+    private val addedSongs = LocalList<Song>({ it.uid }, ::showScores)
 
     init {
         // Generation is synchronous, so no coroutine needed (this also keeps the VM usable in JVM tests).
@@ -77,27 +77,12 @@ class LocalScoreBoardViewModel : ViewModel(){
      * Shows the scores saved in [store], and saves new ones to it. Only the first call counts.
      * [scope] is only a parameter so JVM tests can run it without a main thread.
      */
-    fun useScoreStore(store: ScoreStore, scope: CoroutineScope = viewModelScope) {
-        if (scoreStore != null) return
-        scoreStore = store
-        storeScope = scope
-        scope.launch {
-            store.saved().collect {
-                stored = it
-                showScores()
-            }
-        }
-        notYetStored.toList().forEach(::save)
-    }
+    fun useScoreStore(store: ScoreStore, scope: CoroutineScope = viewModelScope) =
+        yourScores.attach(store.saved(), store::add, scope)
 
-    private fun save(score: SavedScore) {
-        val store = scoreStore ?: return
-        storeScope?.launch {
-            store.add(score)
-            notYetStored.removeAll { it.id == score.id }
-            showScores()
-        }
-    }
+    /** Same as [useScoreStore], for the songs players add. */
+    fun useSongStore(store: SongStore, scope: CoroutineScope = viewModelScope) =
+        addedSongs.attach(store.saved(), store::add, scope)
 
     /** Starts from what's saved in [store], and saves changes to it. Only the first call counts. */
     fun useProfileStore(store: ProfileStore) {
@@ -123,12 +108,15 @@ class LocalScoreBoardViewModel : ViewModel(){
         showScores()
     }
 
-    /** Rebuilds [scoreBoard] from everyone else's plays plus yours, pictured as [localUser]. */
+    /**
+     * Rebuilds [scoreBoard] from everyone else's plays plus yours, pictured as [localUser]. Added songs
+     * go after the built-in ones in their genre.
+     */
     private fun showScores() {
         val you = localUser
-        val storedIds = stored.mapTo(HashSet()) { it.id }
-        val yours = (stored + notYetStored.filter { it.id !in storedIds }).groupBy { it.songUid }
-        scoreBoard.value = othersBoard.map { board ->
+        val yours = yourScores.items.groupBy { it.songUid }
+        val added = addedSongs.items.map { ScoreBoardSong(it, mutableListOf()) }
+        scoreBoard.value = (othersBoard + added).sortedBy { it.song.genre }.map { board ->
             val plays = yours[board.song.uid] ?: return@map board
             board.copy(scoreBoardEntries = (board.scoreBoardEntries + plays.map { it.toEntry(you) }).toMutableList())
         }
@@ -137,14 +125,26 @@ class LocalScoreBoardViewModel : ViewModel(){
 
     private companion object {
         const val DEFAULT_NAME = "You"
+        /** Added songs' ids start with this, so they can never clash with a built-in one. */
+        const val ADDED_PREFIX = "added-"
     }
 
     /** Adds [score] for [localUser] to the song with [songUid]. Shows straight away, and saves if there's a store. */
     fun submitScore(songUid: String, score: Score, peripheral: PeripheralType) {
-        val saved = SavedScore(UUID.randomUUID().toString(), songUid, score, peripheral, System.currentTimeMillis())
-        notYetStored += saved
-        showScores()
-        save(saved)
+        yourScores.add(SavedScore(UUID.randomUUID().toString(), songUid, score, peripheral, System.currentTimeMillis()))
+    }
+
+    /** Every song, built-in and added. */
+    val songs: List<Song> get() = scoreBoard.value.map { it.song }
+
+    /**
+     * Adds the song in [form] as unverified, if it has no problems. Returns it, or null if it couldn't
+     * be added. Shows straight away, and saves if there's a store.
+     */
+    fun addSong(form: SongForm): Song? {
+        val song = form.toSong(ADDED_PREFIX + UUID.randomUUID(), songs) ?: return null
+        addedSongs.add(song)
+        return song
     }
 
     fun generateTestScoreBoard(): List<ScoreBoardSong> {

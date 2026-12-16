@@ -131,7 +131,70 @@ internal class TitleMatcher(private val c: JSONObject) {
         return if (box.width == 0) Mat() else mask.submat(box).clone()
     }
 
+    /**
+     * The title as dark letters on white, for reading text this app doesn't know yet. The game draws
+     * titles as white letters with a thick dark outline, which text readers struggle with, so this
+     * keeps only what the outline encloses (the letters' fill, and the holes inside letters) and
+     * inverts it: the bright fill turns dark, the bar-coloured holes turn grey, everything else white.
+     * Null if no title was found.
+     */
+    fun titleImage(photo: Mat, homography: Mat, panel: Mat, white: DoubleArray): Mat? {
+        val title = locate(photo, homography, panel, white) ?: return null
+        val pad = 6
+        val x0 = maxOf(0, title.x0 - pad)
+        val y0 = maxOf(0, title.y0 - pad)
+        val x1 = minOf(title.band.cols(), title.x1 + pad)
+        val y1 = minOf(title.band.rows(), title.y1 + pad)
+        val w = x1 - x0
+        val h = y1 - y0
+
+        // Every dark pixel is a wall, thickened a little to close gaps in the outline.
+        val walls = Mat()
+        Imgproc.dilate(title.dark.submat(y0, y1, x0, x1), walls, Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(3.0, 3.0)))
+        val open = Mat()
+        Core.bitwise_not(walls, open)
+        val floodMask = Mat.zeros(h + 2, w + 2, CvType.CV_8U)
+        for (x in 0 until w) for (y in intArrayOf(0, h - 1)) floodOutside(open, floodMask, x, y)
+        for (y in 0 until h) for (x in intArrayOf(0, w - 1)) floodOutside(open, floodMask, x, y)
+        // Flooded pixels are now 128; what's still 255 is enclosed by the outline.
+        val enclosed = Mat()
+        Core.compare(open, Scalar(255.0), enclosed, Core.CMP_EQ)
+
+        val brightness = Mat()
+        title.band.submat(y0, y1, x0, x1).maxChannel().convertTo(brightness, CvType.CV_8U)
+        Core.normalize(brightness, brightness, 0.0, 255.0, Core.NORM_MINMAX, -1, enclosed)
+        val ink = Mat(h, w, CvType.CV_8U, Scalar(255.0))
+        val inverted = Mat()
+        Core.bitwise_not(brightness, inverted)
+        inverted.copyTo(ink, enclosed)
+        val framed = Mat()
+        Core.copyMakeBorder(ink, framed, 16, 16, 16, 16, Core.BORDER_CONSTANT, Scalar(255.0))
+        return framed
+    }
+
+    private fun floodOutside(image: Mat, mask: Mat, x: Int, y: Int) {
+        val v = ByteArray(1)
+        image.get(y, x, v)
+        if (v[0].toInt() and 0xFF == 255) Imgproc.floodFill(image, mask, org.opencv.core.Point(x.toDouble(), y.toDouble()), Scalar(128.0))
+    }
+
     private fun titleMask(photo: Mat, homography: Mat, panel: Mat, white: DoubleArray): Mat? {
+        val title = locate(photo, homography, panel, white) ?: return null
+        val cropped = title.labels.submat(title.y0, title.y1, title.x0, title.x1).clone()
+        val ids = IntArray(cropped.rows() * cropped.cols())
+        cropped.get(0, 0, ids)
+        val mask = Mat(cropped.rows(), cropped.cols(), CvType.CV_8U)
+        mask.put(0, 0, ByteArray(ids.size) { if (title.taken[ids[it]]) 255.toByte() else 0 })
+        return deskew(mask)
+    }
+
+    /** Where the title is in the title bar ([band]), and which outline pieces ([taken] labels) make it up. */
+    private class Located(
+        val band: Mat, val dark: Mat, val labels: Mat, val taken: BooleanArray,
+        val x0: Int, val y0: Int, val x1: Int, val y1: Int,
+    )
+
+    private fun locate(photo: Mat, homography: Mat, panel: Mat, white: DoubleArray): Located? {
         val score = panel.submat(280, 290, 100, 515).channelPercentiles(50.0)
         val is2P = score[0] / white[0] > score[2] / white[2] // the 2P panel's score box is blue
         val centres = c.getJSONArray("centre").ints()
@@ -185,12 +248,7 @@ internal class TitleMatcher(private val c: JSONObject) {
             }
         } while (grew)
 
-        val cropped = labels.submat(y0, y1, x0, x1).clone()
-        val ids = IntArray(cropped.rows() * cropped.cols())
-        cropped.get(0, 0, ids)
-        val mask = Mat(cropped.rows(), cropped.cols(), CvType.CV_8U)
-        mask.put(0, 0, ByteArray(ids.size) { if (taken[ids[it]]) 255.toByte() else 0 })
-        return deskew(mask)
+        return Located(band, dark, labels, taken, x0, y0, x1, y1)
     }
 
     private data class Part(val x0: Int, val y0: Int, val x1: Int, val y1: Int, val label: Int)

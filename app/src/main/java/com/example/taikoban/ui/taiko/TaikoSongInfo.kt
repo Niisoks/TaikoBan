@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.taikoban.R
 import com.example.taikoban.objects.Genre.Companion.getColor
 import com.example.taikoban.objects.Genre.Companion.getName
 import com.example.taikoban.objects.Song
@@ -40,6 +41,7 @@ fun TaikoSongInfo(
             SongDetail("seriesField") {
                 if (song.fromSeries.isNotBlank()) TaikoBody(song.fromSeries, textAlign = TextAlign.Center)
             }
+            if (!song.verification.isVerified) TaikoUnverifiedStatus(Modifier.padding(top = 6.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             SongDetail("genreField", Modifier.weight(1f)) {
@@ -55,6 +57,23 @@ fun TaikoSongInfo(
             }
             trailing?.invoke(this)
         }
+    }
+}
+
+/** "Status: Unverified" with the "?" mark, for a song nobody has checked yet. */
+@Composable
+fun TaikoUnverifiedStatus(modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .taikoFrame(TaikoColors.StripeLight, TaikoShapes.Pill)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .semantics(mergeDescendants = true) {}
+            .testTag("songUnverified"),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TaikoUnverifiedMark(size = 20.dp)
+        TaikoBody(stringResource(R.string.songStatusUnverified), fontSize = 13.sp)
     }
 }
 

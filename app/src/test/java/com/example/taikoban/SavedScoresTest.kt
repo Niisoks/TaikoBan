@@ -51,6 +51,14 @@ class SavedScoresTest {
     }
 
     @Test
+    fun verificationSurvivesTheRowAndDefaultsToUnverified() {
+        assertEquals(com.example.taikoban.objects.Verification.UNVERIFIED, saved("a").verification)
+        val pending = saved("a").copy(verification = com.example.taikoban.objects.Verification.PENDING)
+        assertEquals(pending, pending.toEntity().toSaved())
+        assertEquals(com.example.taikoban.objects.Verification.UNVERIFIED, saved("a").toEntity().copy(verification = "LATER").toSaved()!!.verification)
+    }
+
+    @Test
     fun rowsFromANewerVersionAreSkippedOrFallBack() {
         assertNull(saved("a").toEntity().copy(crown = "PLATINUM").toSaved())
         assertNull(saved("a").toEntity().copy(difficulty = "URA_URA").toSaved())
@@ -105,6 +113,33 @@ class SavedScoresTest {
         vm.submitScore("gurenge", score, PeripheralType.DRUM)
 
         assertEquals(1, first.rows.value.size)
+        assertEquals(1, vm.yourPlays().size)
+    }
+
+    /** Like Room: saving returns before the new list is sent out. */
+    private class SlowStore : ScoreStore {
+        val rows = MutableStateFlow(emptyList<SavedScore>())
+        val written = mutableListOf<SavedScore>()
+        override fun saved() = rows
+        override suspend fun add(score: SavedScore) {
+            written += score
+        }
+        fun publish() {
+            rows.value = written.toList()
+        }
+    }
+
+    @Test
+    fun aScoreDoesntVanishBetweenSavingAndTheStoreCatchingUp() {
+        val store = SlowStore()
+        val vm = LocalScoreBoardViewModel()
+        vm.useScoreStore(store, scope)
+
+        vm.submitScore("gurenge", score, PeripheralType.DRUM)
+        assertEquals(1, store.written.size)
+        assertEquals(1, vm.yourPlays().size) // saved, but the store hasn't said so yet
+
+        store.publish()
         assertEquals(1, vm.yourPlays().size)
     }
 

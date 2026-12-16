@@ -34,3 +34,6 @@ CLAUDE.md
 
 # OCR test photos (other people's images, kept local only)
 app/src/androidTest/assets/ocr-samples/
+
+# Song select screen photos (reference for reading songs, kept local only)
+songSelect/

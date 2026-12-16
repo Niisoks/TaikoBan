@@ -48,8 +48,66 @@ class ScoreImageReader(private val context: Context) {
     }
 
     fun read(bitmap: Bitmap, titles: List<String> = emptyList()): OcrResult {
+        val found = when (val located = locate(bitmap)) {
+            is Located.Found -> located
+            is Located.Missing -> return located.result
+        }
+        val (photo, profile, match, warped) = found
+        debugDumpFile?.let { f ->
+            val bgr = Mat()
+            Imgproc.cvtColor(warped, bgr, Imgproc.COLOR_RGBA2BGR)
+            org.opencv.imgcodecs.Imgcodecs.imwrite(f.absolutePath, bgr)
+        }
+        val readings = profile.rois.keys.associateWith { digits.read(warped, profile, it) }
+        val numbers = OcrResult.Recognised(profile.id, profile.name, match.inliers, readings)
+
+        val photoBgr = Mat()
+        val panelBgr = Mat()
+        Imgproc.cvtColor(photo, photoBgr, Imgproc.COLOR_RGBA2BGR)
+        Imgproc.cvtColor(warped, panelBgr, Imgproc.COLOR_RGBA2BGR)
+        val screen = profile.screenReader
+            .read(photoBgr, match.homography!!, panelBgr, numbers.confidentValues, titles, gameFont)
+        Log.d(TAG, "${profile.id} inliers=${match.inliers} $readings $screen")
+        return numbers.copy(screen = screen)
+    }
+
+    /** For a song that isn't in the list yet: the title bar's picture, for a text reader. Doesn't read the score. */
+    fun readForNewSong(uri: Uri): NewSongPhoto = try {
+        decode(uri)?.let(::readForNewSong) ?: NewSongPhoto.Failed("Couldn't open the image")
+    } catch (e: Exception) {
+        Log.e(TAG, "New song OCR failed", e)
+        NewSongPhoto.Failed(e.message ?: e.javaClass.simpleName)
+    }
+
+    fun readForNewSong(bitmap: Bitmap): NewSongPhoto = try {
+        when (val located = locate(bitmap)) {
+            is Located.Missing -> when (val r = located.result) {
+                is OcrResult.Failed -> NewSongPhoto.Failed(r.message)
+                else -> NewSongPhoto.NotRecognised
+            }
+            is Located.Found -> {
+                val photoBgr = Mat()
+                val panelBgr = Mat()
+                Imgproc.cvtColor(located.photo, photoBgr, Imgproc.COLOR_RGBA2BGR)
+                Imgproc.cvtColor(located.warped, panelBgr, Imgproc.COLOR_RGBA2BGR)
+                val title = located.profile.screenReader.titleImage(photoBgr, located.match.homography!!, panelBgr)
+                NewSongPhoto.Recognised(located.profile.name, title?.toBitmapFromGray())
+            }
+        }
+    } catch (e: Exception) {
+        Log.e(TAG, "New song OCR failed", e)
+        NewSongPhoto.Failed(e.message ?: e.javaClass.simpleName)
+    }
+
+    private sealed class Located {
+        data class Found(val photo: Mat, val profile: GameProfile, val match: ScreenLocator.Match, val warped: Mat) : Located()
+        data class Missing(val result: OcrResult) : Located()
+    }
+
+    /** Finds the best matching game's results panel in [bitmap] and straightens it. */
+    private fun locate(bitmap: Bitmap): Located {
         val all = profiles
-        if (all.isEmpty()) return OcrResult.Failed("No OCR profiles installed")
+        if (all.isEmpty()) return Located.Missing(OcrResult.Failed("No OCR profiles installed"))
         val rgba = Mat()
         Utils.bitmapToMat(bitmap, rgba)
         val photo = downscale(rgba, all.maxOf { it.longEdge })
@@ -64,25 +122,14 @@ class ScoreImageReader(private val context: Context) {
             bestInliers = max(bestInliers, match.inliers)
             if (match.homography != null && match.inliers > (best?.second?.inliers ?: -1)) best = profile to match
         }
-        val (profile, match) = best ?: return OcrResult.NotRecognised(bestInliers)
+        val (profile, match) = best ?: return Located.Missing(OcrResult.NotRecognised(bestInliers))
+        return Located.Found(photo, profile, match, locator.warp(photo, profile, match.homography!!))
+    }
 
-        val warped = locator.warp(photo, profile, match.homography!!)
-        debugDumpFile?.let { f ->
-            val bgr = Mat()
-            Imgproc.cvtColor(warped, bgr, Imgproc.COLOR_RGBA2BGR)
-            org.opencv.imgcodecs.Imgcodecs.imwrite(f.absolutePath, bgr)
-        }
-        val readings = profile.rois.keys.associateWith { digits.read(warped, profile, it) }
-        val numbers = OcrResult.Recognised(profile.id, profile.name, match.inliers, readings)
-
-        val photoBgr = Mat()
-        val panelBgr = Mat()
-        Imgproc.cvtColor(photo, photoBgr, Imgproc.COLOR_RGBA2BGR)
-        Imgproc.cvtColor(warped, panelBgr, Imgproc.COLOR_RGBA2BGR)
-        val screen = profile.screenReader
-            .read(photoBgr, match.homography, panelBgr, numbers.confidentValues, titles, gameFont)
-        Log.d(TAG, "${profile.id} inliers=${match.inliers} $readings $screen")
-        return numbers.copy(screen = screen)
+    private fun Mat.toBitmapFromGray(): Bitmap {
+        val rgba = Mat()
+        Imgproc.cvtColor(this, rgba, Imgproc.COLOR_GRAY2RGBA)
+        return Bitmap.createBitmap(rgba.cols(), rgba.rows(), Bitmap.Config.ARGB_8888).also { Utils.matToBitmap(rgba, it) }
     }
 
     private fun downscale(rgba: Mat, longEdge: Int): Mat {

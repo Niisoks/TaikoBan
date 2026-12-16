@@ -2,6 +2,7 @@ package com.example.taikoban.ui.common
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -10,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -25,6 +27,7 @@ import com.example.taikoban.ui.taiko.TaikoBody
 import com.example.taikoban.ui.taiko.TaikoColors
 import com.example.taikoban.ui.taiko.TaikoLabel
 import com.example.taikoban.ui.taiko.TaikoShapes
+import com.example.taikoban.ui.taiko.TaikoUnverifiedMark
 import com.example.taikoban.ui.taiko.genreSurface
 import com.example.taikoban.ui.taiko.taikoInset
 
@@ -42,33 +45,45 @@ fun TaikoCard(
     val entries = scoreBoardSong.scoreBoardEntries
     val topCrowns = remember(entries) { getHighestScores(entries) }
     val yourCrowns = remember(entries, you) { getHighestScoresOf(entries, you) }
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(TaikoShapes.Panel)
-            .genreSurface(song.genre)
-            .border(4.dp, TaikoColors.Ink, TaikoShapes.Panel)
-            .clickable(role = Role.Button, onClick = { onOpen(null) })
-            .padding(4.dp)
-    ) {
+    Box(modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier
+            Modifier
                 .fillMaxWidth()
-                .taikoInset()
-                .padding(top = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .clip(TaikoShapes.Panel)
+                .genreSurface(song.genre)
+                .border(4.dp, TaikoColors.Ink, TaikoShapes.Panel)
+                .clickable(role = Role.Button, onClick = { onOpen(null) })
+                .padding(4.dp)
         ) {
-            TaikoBody(song.artist, fontSize = 11.sp, color = TaikoColors.Muted, textAlign = TextAlign.Center)
-            TaikoLabel(song.enName, Modifier.padding(horizontal = 12.dp), fontSize = 22.sp, outline = 5.dp)
-            if (song.fromSeries.isNotBlank()) {
-                TaikoBody(song.fromSeries, fontSize = 12.sp, textAlign = TextAlign.Center)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .taikoInset()
+                    .padding(top = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                TaikoBody(song.artist, fontSize = 11.sp, color = TaikoColors.Muted, textAlign = TextAlign.Center)
+                TaikoLabel(song.enName, Modifier.padding(horizontal = 12.dp), fontSize = 22.sp, outline = 5.dp)
+                if (song.fromSeries.isNotBlank()) {
+                    TaikoBody(song.fromSeries, fontSize = 12.sp, textAlign = TextAlign.Center)
+                }
+                DifficultyCardRow(
+                    Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                    difficulty = song.difficultyRating,
+                    songDifficultyStatus = topCrowns,
+                    yourDifficultyStatus = yourCrowns,
+                    onSelect = { onOpen(it) }
+                )
             }
-            DifficultyCardRow(
-                Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                difficulty = song.difficultyRating,
-                songDifficultyStatus = topCrowns,
-                yourDifficultyStatus = yourCrowns,
-                onSelect = { onOpen(it) }
+        }
+        if (!song.verification.isVerified) {
+            // Inside the frame's corner, over the white, so it doesn't cover the genre pattern's border.
+            TaikoUnverifiedMark(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 14.dp, end = 14.dp)
+                    .testTag("songUnverified_${song.uid}"),
+                size = 28.dp,
             )
         }
     }

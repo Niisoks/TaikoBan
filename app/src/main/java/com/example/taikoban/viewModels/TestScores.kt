@@ -8,6 +8,7 @@ import com.example.taikoban.objects.ScoreBoardEntry
 import com.example.taikoban.objects.ScoreRank
 import com.example.taikoban.objects.Song
 import com.example.taikoban.objects.User
+import com.example.taikoban.objects.Verification
 import com.example.taikoban.objects.ratingFor
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
@@ -73,7 +74,9 @@ internal class TestScores(private val random: Random = Random(SEED), private val
             else -> PeripheralType.UNKNOWN
         }
         val age = TimeUnit.MINUTES.toMillis(random.nextLong(1, TimeUnit.DAYS.toMinutes(120)))
-        return ScoreBoardEntry(score, player, controller, now - age)
+        // Worked out from the play rather than drawn from random, so every other score stays the same.
+        val verification = if ((points / 10 + drumRoll) % 4 == 0) Verification.UNVERIFIED else Verification.VERIFIED
+        return ScoreBoardEntry(score, player, controller, now - age, verification)
     }
 
     private fun baseNotes(level: DifficultyLevel) = when (level) {
