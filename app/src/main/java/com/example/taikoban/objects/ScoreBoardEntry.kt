@@ -94,8 +94,21 @@ data class Score(
     val drumRoll: Int,
     val tamaashiGauge: Float, // 1 being 100%, 0 being 0%
     val passStatus: PassStatus,
-    val difficultyLevel: DifficultyLevel
+    val difficultyLevel: DifficultyLevel,
+    val scoreRank: ScoreRank? = null,
+    val bestScoreIncrease: Int? = null
 )
+
+/** The badge next to the crown, worst first: three 粋 (iki), three 雅 (miyabi), then 極 (kiwami). */
+enum class ScoreRank {
+    IKI_WHITE,
+    IKI_BRONZE,
+    IKI_SILVER,
+    MIYABI_GOLD,
+    MIYABI_PINK,
+    MIYABI_PURPLE,
+    KIWAMI
+}
 
 data class SongDifficultyStatus(
     val easy: PassStatus = PassStatus.FAIL,

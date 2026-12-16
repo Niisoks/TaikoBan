@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.testTag
 import com.example.taikoban.R
 import com.example.taikoban.objects.DifficultyLevel
 import com.example.taikoban.objects.DifficultyLevel.Companion.icon
@@ -58,7 +59,8 @@ fun TaikoCard(
     scoreBoardSong: ScoreBoardSong
     ){
     val visibleScore = remember{mutableStateOf(false)}
-    val scoreBoardEntries = remember{scoreBoardSong.scoreBoardEntries}
+    // Read straight from the parameter: caching it in remember{} hid newly submitted scores.
+    val scoreBoardEntries = scoreBoardSong.scoreBoardEntries
     Card(border = BorderStroke(3.dp, Color.Black.copy(alpha = 0.2f)),
         modifier = modifier,
         onClick = { visibleScore.value = !visibleScore.value },
@@ -102,7 +104,7 @@ fun TaikoCard(
 
         if(visibleScore.value){
             LazyColumn(
-                modifier = Modifier.height(256.dp)
+                modifier = Modifier.height(256.dp).testTag("scoreEntries")
             ){
                 items(
                     scoreBoardEntries
@@ -295,7 +297,8 @@ fun getHighestScores(scoreBoardEntries: MutableList<ScoreBoardEntry>): SongDiffi
         val difficulty = entry.score.difficultyLevel
         val passStatus = entry.score.passStatus
 
-        if (highestScores[difficulty] == null || passStatus > highestScores[difficulty]!!) {
+        // PassStatus is declared best-first (DONDER_FULL_COMBO .. FAIL), so a lower ordinal is better.
+        if (highestScores[difficulty] == null || passStatus < highestScores[difficulty]!!) {
             highestScores[difficulty] = passStatus
         }
     }

@@ -9,6 +9,7 @@ import com.example.taikoban.objects.Difficulty
 import com.example.taikoban.objects.DifficultyLevel
 import com.example.taikoban.objects.Genre
 import com.example.taikoban.objects.PassStatus
+import com.example.taikoban.objects.PeripheralType
 import com.example.taikoban.objects.Score
 import com.example.taikoban.objects.ScoreBoardEntry
 import com.example.taikoban.objects.ScoreBoardSong
@@ -42,11 +43,24 @@ class LocalScoreBoardViewModel : ViewModel(){
 
 
 
+    /** Placeholder owner for submitted scores until accounts exist. */
+    val localUser = User("local", "You", null)
+
     init {
-        viewModelScope.launch {
-            scoreBoard.value = generateTestScoreBoard()
-            filteredScoreBoard.value = scoreBoard.value
+        // Generation is synchronous, so no coroutine needed (this also keeps the VM usable in JVM tests).
+        scoreBoard.value = generateTestScoreBoard()
+        filteredScoreBoard.value = scoreBoard.value
+    }
+
+    /** Adds [score] for [localUser] to the song with [songUid]. Kept in memory only for now. */
+    fun submitScore(songUid: String, score: Score, peripheral: PeripheralType) {
+        val entry = ScoreBoardEntry(score, localUser, peripheral)
+        // Copy rather than mutate so Compose sees a new list and recomposes.
+        scoreBoard.value = scoreBoard.value.map {
+            if (it.song.uid == songUid) it.copy(scoreBoardEntries = (it.scoreBoardEntries + entry).toMutableList())
+            else it
         }
+        filteredScoreBoard.value = scoreBoard.value
     }
 
     fun selectSongAndFilter(song: ScoreBoardSong, difficulty: DifficultyLevel?){
