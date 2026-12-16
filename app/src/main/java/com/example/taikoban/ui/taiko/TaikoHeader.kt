@@ -57,6 +57,7 @@ fun TaikoHeader(
     backDescription: String? = null,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val curtain = TaikoColors.Don.darker(0.55f)
     StatusBarColor(curtain)
@@ -87,6 +88,13 @@ fun TaikoHeader(
             ) {
                 Icon(Icons.Default.ArrowBack, contentDescription = backDescription, tint = TaikoColors.Ink)
             }
+        }
+        trailing?.let {
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 10.dp)
+            ) { it() }
         }
         TaikoFitLabel(
             title,

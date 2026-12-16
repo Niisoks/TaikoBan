@@ -7,6 +7,8 @@ import com.example.taikoban.objects.DifficultyLevel
 enum class NavLocation(val route: String) {
     SCOREBOARD("scoreBoard/{songUid}?difficulty={difficulty}"),
     SONG_LIST("songList"),
+    PROFILE("profile"),
+    CUSTOMISE("customiseAvatar"),
     SUBMIT_SCORE("submitScore?songUid={songUid}&difficulty={difficulty}");
 
     companion object {

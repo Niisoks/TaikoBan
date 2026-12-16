@@ -13,6 +13,8 @@ data class User(
     val uid: String,
     val name: String,
     val profileIcon: Int?,
+    /** The mochi they go by, if they picked one over Don-chan. */
+    val mochi: MochiLook? = null,
 )
 
 data class ScoreBoardEntry(

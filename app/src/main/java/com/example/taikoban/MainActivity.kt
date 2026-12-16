@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -22,6 +22,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.taikoban.objects.DifficultyLevel
+import com.example.taikoban.data.PreferencesProfileStore
+import com.example.taikoban.screens.CustomiseAvatarScreen
+import com.example.taikoban.screens.ProfileScreen
 import com.example.taikoban.screens.SongListScreen
 import com.example.taikoban.screens.SongScoreboardScreen
 import com.example.taikoban.screens.SubmitScoreScreen
@@ -31,12 +34,16 @@ import com.example.taikoban.viewModels.LocalScoreBoardViewModel
 import org.opencv.android.OpenCVLoader
 
 class MainActivity : ComponentActivity() {
+    private val scoreBoardViewModel: LocalScoreBoardViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Before the first frame, so there's no flash of the default profile.
+        scoreBoardViewModel.useProfileStore(PreferencesProfileStore(this))
         setContent {
             val navController = rememberNavController()
             // Scoped to the activity, so rotating doesn't throw away submitted scores.
-            val viewModel: LocalScoreBoardViewModel = viewModel()
+            val viewModel = scoreBoardViewModel
 //            TaikoBanTheme {
                 // A surface container using the 'background' color from the theme
                 Box(
@@ -46,6 +53,8 @@ class MainActivity : ComponentActivity() {
                 ) {
                     NavHost(navController = navController, startDestination = NavLocation.SONG_LIST.route){
                         composable(NavLocation.SONG_LIST.route){ SongListScreen(navController, viewModel) }
+                        composable(NavLocation.PROFILE.route){ ProfileScreen(navController, viewModel) }
+                        composable(NavLocation.CUSTOMISE.route){ CustomiseAvatarScreen(navController, viewModel) }
                         composable(
                             NavLocation.SCOREBOARD.route,
                             arguments = listOf(

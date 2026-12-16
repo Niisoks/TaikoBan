@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.taikoban.R
 import com.example.taikoban.objects.User
+import com.example.taikoban.ui.mochi.Mochi
 
 /** A one-line [TaikoLabel] which shrinks to fit the width it's given. */
 @OptIn(ExperimentalTextApi::class)
@@ -153,10 +155,12 @@ fun TaikoAvatar(user: User, modifier: Modifier = Modifier, size: Dp = 44.dp) {
             .clip(CircleShape)
             .background(AvatarGrounds[user.uid.hashCode().mod(AvatarGrounds.size)].lighter(0.35f))
             .border(2.dp, TaikoColors.Ink, CircleShape)
-            .padding(4.dp),
+            // A mochi has room round it already, and needs the pixels at 30dp.
+            .padding(if (user.mochi == null) 4.dp else 1.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Image(painterResource(user.profileIcon ?: R.drawable.donchan), contentDescription = null)
+        if (user.mochi != null) Mochi(user.mochi, Modifier.fillMaxSize())
+        else Image(painterResource(user.profileIcon ?: R.drawable.donchan), contentDescription = null)
     }
 }
 

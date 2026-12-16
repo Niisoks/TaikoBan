@@ -1,13 +1,19 @@
 package com.example.taikoban.viewModels
 
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import com.example.taikoban.objects.Difficulty
 import com.example.taikoban.objects.DifficultyLevel
+import com.example.taikoban.data.ProfileStore
 import com.example.taikoban.objects.Genre
+import com.example.taikoban.objects.MAX_NAME_LENGTH
+import com.example.taikoban.objects.MochiLook
+import com.example.taikoban.objects.Profile
 import com.example.taikoban.objects.PassStatus
 import com.example.taikoban.objects.PeripheralType
+import com.example.taikoban.objects.ProfileAvatar
 import com.example.taikoban.objects.Score
 import com.example.taikoban.objects.ScoreBoardEntry
 import com.example.taikoban.objects.ScoreBoardSong
@@ -33,13 +39,57 @@ class LocalScoreBoardViewModel : ViewModel(){
 
 
 
-    /** Placeholder owner for submitted scores until accounts exist. */
-    val localUser = User("local", "You", null)
+    private val profileState = mutableStateOf(Profile())
+    val profile: State<Profile> get() = profileState
+
+    private var profileStore: ProfileStore? = null
+
+    /** Placeholder owner for submitted scores until accounts exist, named and pictured by [profile]. */
+    val localUser: User
+        get() = profileState.value.let { User(LOCAL_UID, it.name.trim().ifEmpty { DEFAULT_NAME }, null, it.shownMochi) }
 
     init {
         // Generation is synchronous, so no coroutine needed (this also keeps the VM usable in JVM tests).
         scoreBoard.value = generateTestScoreBoard()
         filteredScoreBoard.value = scoreBoard.value
+    }
+
+    /** Starts from what's saved in [store], and saves changes to it. Only the first call counts. */
+    fun useProfileStore(store: ProfileStore) {
+        if (profileStore != null) return
+        profileStore = store
+        applyProfile(store.load())
+    }
+
+    fun setName(name: String) = changeProfile(profileState.value.copy(name = name.take(MAX_NAME_LENGTH)))
+
+    fun setAvatar(avatar: ProfileAvatar) = changeProfile(profileState.value.copy(avatar = avatar))
+
+    fun setMochi(look: MochiLook) = changeProfile(profileState.value.copy(mochi = look))
+
+    private fun changeProfile(profile: Profile) {
+        applyProfile(profile)
+        profileStore?.save(profile)
+    }
+
+    private fun applyProfile(profile: Profile) {
+        profileState.value = profile
+        val you = localUser
+        // Entries keep a copy of their user, so scores already submitted need the new one.
+        scoreBoard.value = scoreBoard.value.map { board ->
+            if (board.scoreBoardEntries.none { it.user.uid == you.uid }) board
+            else board.copy(
+                scoreBoardEntries = board.scoreBoardEntries
+                    .map { if (it.user.uid == you.uid) it.copy(user = you) else it }
+                    .toMutableList()
+            )
+        }
+        filteredScoreBoard.value = scoreBoard.value
+    }
+
+    private companion object {
+        const val LOCAL_UID = "local"
+        const val DEFAULT_NAME = "You"
     }
 
     /** Adds [score] for [localUser] to the song with [songUid]. Kept in memory only for now. */
