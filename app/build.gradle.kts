@@ -38,6 +38,8 @@ android {
         testInstrumentationRunner = "com.example.taikoban.OfflineTestRunner"
         buildConfigField("String", "SUPABASE_URL", "\"${supabaseSetting("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"${supabaseSetting("SUPABASE_PUBLISHABLE_KEY")}\"")
+        // Public by design: it names the app to Google, it doesn't grant anything.
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${supabaseSetting("GOOGLE_WEB_CLIENT_ID")}\"")
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -115,7 +117,13 @@ dependencies {
     ksp("androidx.room:room-compiler:$roomVersion")
     // Reads new song titles off results photos. Bundled model: on the device, works offline.
     implementation("com.google.mlkit:text-recognition-japanese:16.0.1")
+    // Google sign-in through Android's Credential Manager.
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     testImplementation("junit:junit:4.13.2")
+    // The real org.json: Android's is only a stub in JVM tests.
+    testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:$composeVersion")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
     androidTestImplementation("androidx.room:room-testing:$roomVersion")

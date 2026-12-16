@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -67,6 +68,8 @@ import com.example.taikoban.ui.taiko.festivalGround
 import com.example.taikoban.ui.taiko.label
 import com.example.taikoban.ui.taiko.tileColor
 import com.example.taikoban.viewModels.LocalScoreBoardViewModel
+import com.example.taikoban.viewModels.SignInStatus
+import com.example.taikoban.data.Backend
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
@@ -140,12 +143,62 @@ fun ProfileScreen(navController: NavController, viewModel: LocalScoreBoardViewMo
                         .testTag("customise"),
                 )
                 PlayerPanel(profile, stats, onRename = viewModel::setName)
+                AccountPanel(viewModel)
                 RecordsPanel(stats)
                 CrownsPanel(stats)
                 RanksPanel(stats)
                 GenresPanel(stats)
                 BestPlacesPanel(stats, ::openBoard)
                 RecentPlaysPanel(stats, ::openBoard)
+            }
+        }
+    }
+}
+
+/**
+ * Signing in with Google, which puts your name, mochi and scores on the public leaderboards. Says so
+ * before you sign in, and that only an account id is kept (not your email).
+ */
+@Composable
+private fun AccountPanel(viewModel: LocalScoreBoardViewModel) {
+    val context = LocalContext.current
+    val status = viewModel.signInStatus
+    TaikoPanel(stringResource(R.string.account), TaikoColors.Purple, modifier = Modifier.testTag("accountPanel")) {
+        if (viewModel.account.syncs) {
+            TaikoBody(stringResource(R.string.signedIn), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            TaikoButton(
+                stringResource(R.string.signOut),
+                onClick = viewModel::signOut,
+                color = TaikoColors.Ka,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("signOut"),
+            )
+        } else {
+            TaikoBody(stringResource(R.string.signInExplainer), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            TaikoButton(
+                stringResource(R.string.signInWithGoogle),
+                onClick = { viewModel.signIn { Backend.get(context).google.pick(context) } },
+                enabled = status != SignInStatus.Working,
+                studded = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("signIn"),
+            )
+            val problem = when (status) {
+                is SignInStatus.Failed -> stringResource(R.string.signInFailed, status.message)
+                SignInStatus.NoGoogleAccount -> stringResource(R.string.signInNoAccount)
+                else -> null
+            }
+            if (problem != null) {
+                TaikoBody(
+                    problem,
+                    color = TaikoColors.Error,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("signInError"),
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }

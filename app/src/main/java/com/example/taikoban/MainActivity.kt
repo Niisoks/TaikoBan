@@ -23,6 +23,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.taikoban.objects.DifficultyLevel
+import com.example.taikoban.data.Backend
 import com.example.taikoban.data.LocalDatabase
 import com.example.taikoban.data.PreferencesProfileStore
 import com.example.taikoban.data.RoomScoreStore
@@ -49,6 +50,8 @@ class MainActivity : ComponentActivity() {
         val database = LocalDatabase.get(this)
         scoreBoardViewModel.useScoreStore(RoomScoreStore(database.scores()))
         scoreBoardViewModel.useSongStore(RoomSongStore(database.songs()))
+        val backend = Backend.get(this)
+        scoreBoardViewModel.useAuth(backend.auth, backend.profiles)
         setContent {
             val navController = rememberNavController()
             // Scoped to the activity, so rotating doesn't throw away submitted scores.

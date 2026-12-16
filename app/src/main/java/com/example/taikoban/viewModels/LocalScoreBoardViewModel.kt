@@ -8,6 +8,11 @@ import androidx.lifecycle.viewModelScope
 import com.example.taikoban.objects.Difficulty
 import com.example.taikoban.objects.DifficultyLevel
 import com.example.taikoban.data.Account
+import com.example.taikoban.data.AuthRepository
+import com.example.taikoban.data.GoogleIdToken
+import com.example.taikoban.data.NoGoogleAccountException
+import com.example.taikoban.data.ProfileSync
+import com.example.taikoban.data.SignInCancelledException
 import com.example.taikoban.data.ProfileStore
 import com.example.taikoban.data.SavedScore
 import com.example.taikoban.data.ScoreStore
@@ -26,8 +31,21 @@ import com.example.taikoban.objects.Song
 import com.example.taikoban.objects.SongForm
 import com.example.taikoban.objects.toSong
 import com.example.taikoban.objects.User
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.UUID
+
+/** How the last sign-in attempt went. */
+sealed class SignInStatus {
+    object Idle : SignInStatus()
+    object Working : SignInStatus()
+    object NoGoogleAccount : SignInStatus()
+    data class Failed(val message: String) : SignInStatus()
+}
 
 class LocalScoreBoardViewModel : ViewModel(){
 
@@ -53,8 +71,19 @@ class LocalScoreBoardViewModel : ViewModel(){
 
     private var profileStore: ProfileStore? = null
 
-    /** Always [Account.Offline] until sign-in exists; tests stay on it even then (see [com.example.taikoban.data.OfflineOnly]). */
-    val account: Account get() = Account.Offline
+    private val accountState = mutableStateOf<Account>(Account.Offline)
+
+    /** [Account.Offline] until signed in with Google. Tests always stay offline (see [com.example.taikoban.data.OfflineOnly]). */
+    val account: Account get() = accountState.value
+
+    /** How the last sign-in attempt went, for the profile screen. */
+    var signInStatus by mutableStateOf<SignInStatus>(SignInStatus.Idle)
+        private set
+
+    private var auth: AuthRepository? = null
+    private var profileSync: ProfileSync? = null
+    private var authScope: CoroutineScope? = null
+    private var profilePush: Job? = null
 
     /** Owner of submitted scores, named and pictured by [profile]. */
     val localUser: User
@@ -84,6 +113,66 @@ class LocalScoreBoardViewModel : ViewModel(){
     fun useSongStore(store: SongStore, scope: CoroutineScope = viewModelScope) =
         addedSongs.attach(store.saved(), store::add, scope)
 
+    /**
+     * Follows [auth]'s account, and keeps the profile on the server while signed in. Only the first
+     * call counts. [scope] is only a parameter so JVM tests can run it without a main thread.
+     */
+    fun useAuth(auth: AuthRepository, profileSync: ProfileSync, scope: CoroutineScope = viewModelScope) {
+        if (this.auth != null) return
+        this.auth = auth
+        this.profileSync = profileSync
+        authScope = scope
+        scope.launch {
+            auth.account.collect { account ->
+                accountState.value = account
+                // Your scores are pictured as you, whose id just changed.
+                showScores()
+                // Also catches up on a profile change that couldn't be sent last time.
+                if (account.syncs) pushProfile(delayMs = 0)
+            }
+        }
+    }
+
+    /** Signs in with the ID token [pick] gets from Google. A cancelled picker isn't an error. */
+    fun signIn(pick: suspend () -> GoogleIdToken) {
+        val auth = auth ?: return
+        val scope = authScope ?: return
+        signInStatus = SignInStatus.Working
+        scope.launch {
+            signInStatus = try {
+                val token = pick()
+                auth.signInWithGoogle(token.idToken, token.nonce)
+                SignInStatus.Idle
+            } catch (e: SignInCancelledException) {
+                SignInStatus.Idle
+            } catch (e: NoGoogleAccountException) {
+                SignInStatus.NoGoogleAccount
+            } catch (e: Exception) {
+                SignInStatus.Failed(e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    fun signOut() {
+        val auth = auth ?: return
+        profilePush?.cancel()
+        authScope?.launch { auth.signOut() }
+    }
+
+    /**
+     * Sends the profile to the server, [delayMs] after the last change so typing a name doesn't send
+     * every letter. A failure is retried on the next change or the next launch.
+     */
+    private fun pushProfile(delayMs: Long = PROFILE_PUSH_DELAY_MS) {
+        val sync = profileSync ?: return
+        val scope = authScope ?: return
+        profilePush?.cancel()
+        profilePush = scope.launch {
+            if (delayMs > 0) delay(delayMs)
+            runCatching { sync.push(profileState.value) }
+        }
+    }
+
     /** Starts from what's saved in [store], and saves changes to it. Only the first call counts. */
     fun useProfileStore(store: ProfileStore) {
         if (profileStore != null) return
@@ -100,6 +189,7 @@ class LocalScoreBoardViewModel : ViewModel(){
     private fun changeProfile(profile: Profile) {
         applyProfile(profile)
         profileStore?.save(profile)
+        if (account.syncs) pushProfile()
     }
 
     private fun applyProfile(profile: Profile) {
@@ -127,6 +217,7 @@ class LocalScoreBoardViewModel : ViewModel(){
         const val DEFAULT_NAME = "You"
         /** Added songs' ids start with this, so they can never clash with a built-in one. */
         const val ADDED_PREFIX = "added-"
+        const val PROFILE_PUSH_DELAY_MS = 1500L
     }
 
     /** Adds [score] for [localUser] to the song with [songUid]. Shows straight away, and saves if there's a store. */
