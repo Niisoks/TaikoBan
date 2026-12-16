@@ -7,28 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.FileProvider
-import com.example.taikoban.ocr.OcrField
-import com.example.taikoban.ocr.OcrResult
-import com.example.taikoban.ocr.ScoreImageReader
-import com.example.taikoban.objects.ScoreRank
-import com.example.taikoban.viewModels.PhotoDetail
-import com.example.taikoban.viewModels.PhotoStatus
-import com.example.taikoban.viewModels.valueOf
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,60 +15,100 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.taikoban.R
 import com.example.taikoban.objects.DifficultyLevel
+import com.example.taikoban.objects.DifficultyLevel.Companion.name
 import com.example.taikoban.objects.FormProblem
 import com.example.taikoban.objects.Genre.Companion.getColor
 import com.example.taikoban.objects.Genre.Companion.getName
 import com.example.taikoban.objects.PassStatus
-import com.example.taikoban.objects.PassStatus.Companion.icon
 import com.example.taikoban.objects.PeripheralType
-import com.example.taikoban.objects.DifficultyLevel.Companion.name
+import com.example.taikoban.objects.ScoreRank
 import com.example.taikoban.objects.Song
 import com.example.taikoban.objects.problems
 import com.example.taikoban.objects.ratingFor
 import com.example.taikoban.objects.toScore
-import com.example.taikoban.ui.common.TaikoText
+import com.example.taikoban.ocr.OcrField
+import com.example.taikoban.ocr.OcrResult
+import com.example.taikoban.ocr.ScoreImageReader
 import com.example.taikoban.ui.difficulty.DifficultyButton
+import com.example.taikoban.ui.taiko.TaikoBody
+import com.example.taikoban.ui.taiko.TaikoBubble
+import com.example.taikoban.ui.taiko.TaikoButton
+import com.example.taikoban.ui.taiko.TaikoChoice
+import com.example.taikoban.ui.taiko.TaikoColors
+import com.example.taikoban.ui.taiko.TaikoCrown
+import com.example.taikoban.ui.taiko.TaikoGauge
+import com.example.taikoban.ui.taiko.TaikoHeader
+import com.example.taikoban.ui.taiko.TaikoLabel
+import com.example.taikoban.ui.taiko.TaikoNumberRow
+import com.example.taikoban.ui.taiko.TaikoPanel
+import com.example.taikoban.ui.taiko.TaikoRankBadge
+import com.example.taikoban.ui.taiko.TaikoShapes
+import com.example.taikoban.ui.taiko.TaikoTextField
+import com.example.taikoban.ui.taiko.taikoFrame
+import com.example.taikoban.ui.taiko.taikoGlow
+import com.example.taikoban.ui.taiko.taikoInset
+import com.example.taikoban.ui.taiko.urokoPattern
 import com.example.taikoban.viewModels.LocalScoreBoardViewModel
+import com.example.taikoban.viewModels.PhotoDetail
+import com.example.taikoban.viewModels.PhotoStatus
 import com.example.taikoban.viewModels.SubmitScoreViewModel
+import com.example.taikoban.viewModels.valueOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val PageGround = Color(0xFFFFC84A)
+private val PageTriangles = Color(0xFFF9BC38)
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SubmitScoreScreen(
     navController: NavController,
@@ -99,6 +118,7 @@ fun SubmitScoreScreen(
     val form = formViewModel.form
     val songs = scoreBoardViewModel.scoreBoard.value.map { it.song }
     val problems = form.problems()
+    val details = formViewModel.detailsFromPhoto
 
     val context = LocalContext.current
     var photoUri by rememberSaveable { mutableStateOf<Uri?>(null) }
@@ -118,175 +138,441 @@ fun SubmitScoreScreen(
     }
 
     Column(
-        modifier = Modifier
+        Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .urokoPattern(PageGround, PageTriangles)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { navController.popBackStack() }) {
-                Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.back))
-            }
-            TaikoText(stringResource(R.string.submitScore), fontSize = 24.sp, outlineSize = 12f)
-        }
-
-        // --- Photo (OCR fills the form below) ---
-        PhotoSection(
-            status = formViewModel.photoStatus,
-            photoUri = photoUri,
-            onCamera = {
-                val uri = newPhotoUri(context)
-                pendingCameraUri = uri
-                cameraLauncher.launch(uri)
-            },
-            onGallery = {
-                galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }
+        TaikoHeader(
+            title = stringResource(R.string.submitScore),
+            backDescription = stringResource(R.string.back),
+            onBack = { navController.popBackStack() },
         )
-
-        val details = formViewModel.detailsFromPhoto
-        PhotoExtras(form.difficulty.takeIf { form.song == null && PhotoDetail.DIFFICULTY in details },
-            form.scoreRank, form.bestScoreIncrease)
-
-        // --- Song ---
-        SectionLabel(R.string.song, PhotoDetail.SONG in details)
-        val song = form.song
-        if (song == null) {
-            OutlinedTextField(
-                value = formViewModel.query,
-                onValueChange = { formViewModel.query = it },
-                label = { Text(stringResource(R.string.searchSong)) },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("songSearch")
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            // --- Photo (OCR fills the form below) ---
+            PhotoPanel(
+                status = formViewModel.photoStatus,
+                photoUri = photoUri,
+                difficulty = form.difficulty.takeIf { form.song == null && PhotoDetail.DIFFICULTY in details },
+                rank = form.scoreRank,
+                increase = form.bestScoreIncrease,
+                onCamera = {
+                    val uri = newPhotoUri(context)
+                    pendingCameraUri = uri
+                    cameraLauncher.launch(uri)
+                },
+                onGallery = {
+                    galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
             )
-            formViewModel.searchResults(songs).forEach { result ->
-                SongResult(result) { formViewModel.selectSong(result) }
+
+            // --- Song ---
+            val song = form.song
+            val songPanel = remember { BringIntoViewRequester() }
+            val query = formViewModel.query
+            LaunchedEffect(query) {
+                if (query.isNotBlank() && formViewModel.form.song == null) {
+                    withFrameNanos { } // let the results lay out first
+                    songPanel.bringIntoView()
+                }
             }
-        } else {
-            SelectedSong(song, onChange = { formViewModel.clearSong() })
+            TaikoPanel(
+                title = stringResource(R.string.song),
+                color = song?.genre?.getColor() ?: TaikoColors.Teal,
+                needsCheck = PhotoDetail.SONG in details,
+                modifier = Modifier.bringIntoViewRequester(songPanel),
+            ) {
+                if (song == null) {
+                    TaikoTextField(
+                        value = formViewModel.query,
+                        onValueChange = { formViewModel.query = it },
+                        placeholder = stringResource(R.string.searchSong),
+                        modifier = Modifier.testTag("songSearch"),
+                    )
+                    formViewModel.searchResults(songs).forEach { result ->
+                        SongResult(result) { formViewModel.selectSong(result) }
+                    }
+                } else {
+                    SelectedSong(song, onChange = { formViewModel.clearSong() })
+                }
+            }
 
             // --- Difficulty (only the ones this song has) ---
-            SectionLabel(R.string.difficulty, PhotoDetail.DIFFICULTY in details)
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            if (song != null) {
+                TaikoPanel(
+                    title = stringResource(R.string.difficulty),
+                    color = TaikoColors.Purple,
+                    needsCheck = PhotoDetail.DIFFICULTY in details,
+                ) {
+                    DifficultyPicker(song, form.difficulty, formViewModel::selectDifficulty)
+                }
+            }
+
+            // --- Crown ---
+            TaikoPanel(
+                title = stringResource(R.string.crown),
+                color = TaikoColors.Amber,
+                needsCheck = PhotoDetail.CROWN in details,
             ) {
-                DifficultyLevel.values().forEach { level ->
-                    song.difficultyRating.ratingFor(level)?.let { stars ->
-                        DifficultyButton(
-                            modifier = Modifier.testTag("difficulty_$level"),
-                            difficulty = stars,
-                            difficultyLevel = level,
-                            selected = form.difficulty == level,
-                            onClick = { formViewModel.selectDifficulty(level) }
-                        )
+                CrownPicker(form.passStatus, formViewModel::selectCrown)
+            }
+
+            // --- Controller ---
+            TaikoPanel(title = stringResource(R.string.controller), color = TaikoColors.Green) {
+                ControllerPicker(form.peripheral) { type -> formViewModel.update { it.copy(peripheral = type) } }
+            }
+
+            // --- Results (tinted while they hold an unedited value read from the photo) ---
+            ResultsPanel(formViewModel)
+
+            // --- Problems + submit ---
+            if (problems.isNotEmpty()) {
+                TaikoBubble {
+                    problems.forEach { problem ->
+                        TaikoBody(stringResource(problem.message()), color = TaikoColors.Error, textAlign = TextAlign.Center)
                     }
                 }
             }
-        }
-
-        // --- Crown ---
-        SectionLabel(R.string.crown, PhotoDetail.CROWN in details)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PassStatus.values().reversed().forEach { status ->
-                CrownOption(
-                    status = status,
-                    selected = form.passStatus == status,
-                    onClick = { formViewModel.selectCrown(status) }
-                )
-            }
-        }
-
-        // --- Controller ---
-        SectionLabel(R.string.controller)
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            PeripheralType.values().forEach { type ->
-                val onClick = { formViewModel.update { it.copy(peripheral = type) } }
-                val tag = Modifier.testTag("peripheral_$type")
-                if (form.peripheral == type) {
-                    Button(onClick = onClick, modifier = tag) { Text(stringResource(type.label())) }
-                } else {
-                    OutlinedButton(onClick = onClick, modifier = tag) { Text(stringResource(type.label())) }
-                }
-            }
-        }
-
-        // --- Numbers (highlighted while they hold an unedited value read from the photo) ---
-        @Composable
-        fun Number(field: OcrField, @StringRes label: Int, tag: String, modifier: Modifier) =
-            NumberField(label, form.valueOf(field), tag, field in formViewModel.fromPhoto, modifier) { v ->
-                formViewModel.setNumber(field, v)
-            }
-        Number(OcrField.POINTS, R.string.points, "pointsField", Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Number(OcrField.GOOD, R.string.good, "goodField", Modifier.weight(1f))
-            Number(OcrField.OK, R.string.ok, "okField", Modifier.weight(1f))
-            Number(OcrField.BAD, R.string.bad, "badField", Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Number(OcrField.COMBO, R.string.maxCombo, "comboField", Modifier.weight(1f))
-            Number(OcrField.DRUM_ROLL, R.string.drumRoll, "drumRollField", Modifier.weight(1f))
-        }
-        NumberField(R.string.soulGauge, form.gauge, "gaugeField", PhotoDetail.GAUGE in details, Modifier.fillMaxWidth()) {
-            formViewModel.setGauge(it)
-        }
-
-        // --- Problems + submit ---
-        problems.forEach { problem ->
-            Text(
-                text = stringResource(problem.message()),
-                color = MaterialTheme.colorScheme.error,
-                fontSize = 13.sp
+            TaikoButton(
+                text = stringResource(R.string.submit),
+                onClick = {
+                    val score = form.toScore() ?: return@TaikoButton
+                    scoreBoardViewModel.submitScore(form.song!!.uid, score, form.peripheral)
+                    navController.popBackStack()
+                },
+                enabled = problems.isEmpty(),
+                studded = true,
+                fontSize = 28.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 72.dp)
+                    .testTag("submitButton"),
             )
-        }
-        Button(
-            onClick = {
-                val score = form.toScore() ?: return@Button
-                scoreBoardViewModel.submitScore(form.song!!.uid, score, form.peripheral)
-                navController.popBackStack()
-            },
-            enabled = problems.isEmpty(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("submitButton")
-        ) {
-            Text(stringResource(R.string.submit))
         }
     }
 }
 
+/** Camera / gallery buttons, the photo, and what the OCR found that has no input of its own. */
 @Composable
-private fun SectionLabel(@StringRes text: Int, fromPhoto: Boolean = false) {
-    Text(
-        stringResource(text),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.background(if (fromPhoto) FromPhotoColor else Color.Transparent)
-    )
+private fun PhotoPanel(
+    status: PhotoStatus,
+    photoUri: Uri?,
+    difficulty: DifficultyLevel?,
+    rank: ScoreRank?,
+    increase: Int?,
+    onCamera: () -> Unit,
+    onGallery: () -> Unit,
+) {
+    val context = LocalContext.current
+    val thumbnail by produceState<ImageBitmap?>(null, photoUri) {
+        value = photoUri?.let { uri -> withContext(Dispatchers.IO) { loadThumbnail(context, uri) } }
+    }
+    val message = when (status) {
+        PhotoStatus.None -> stringResource(R.string.photoHint)
+        PhotoStatus.Reading -> stringResource(R.string.photoReading)
+        is PhotoStatus.Done -> when (val r = status.result) {
+            is OcrResult.Recognised -> stringResource(R.string.photoRecognised, r.gameName, status.filled, r.readings.size)
+            is OcrResult.NotRecognised -> stringResource(R.string.photoNotRecognised)
+            is OcrResult.Failed -> stringResource(R.string.photoFailed, r.message)
+        }
+    }
+    TaikoPanel(title = stringResource(R.string.photo), color = TaikoColors.Orange) {
+        thumbnail?.let {
+            Image(
+                bitmap = it,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(160.dp)
+                    .clip(TaikoShapes.Control)
+                    .border(4.dp, TaikoColors.Ink, TaikoShapes.Control),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TaikoButton(
+                stringResource(R.string.takePhoto), onCamera,
+                color = TaikoColors.Don,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("takePhoto"),
+            )
+            TaikoButton(
+                stringResource(R.string.pickPhoto), onGallery,
+                color = TaikoColors.Ka,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("pickPhoto"),
+            )
+        }
+        TaikoBubble {
+            if (status == PhotoStatus.Reading) {
+                CircularProgressIndicator(Modifier.size(20.dp), color = TaikoColors.Don, strokeWidth = 3.dp)
+            }
+            TaikoBody(message, modifier = Modifier.testTag("photoStatus"), textAlign = TextAlign.Center)
+        }
+        PhotoExtras(difficulty, rank, increase)
+    }
 }
 
 /** What was read from the photo that has no input of its own (or not yet, before a song is picked). */
 @Composable
 private fun PhotoExtras(difficulty: DifficultyLevel?, rank: ScoreRank?, increase: Int?) {
-    val lines = listOfNotNull(
-        difficulty?.let { stringResource(R.string.photoDifficulty, stringResource(it.name())) },
-        rank?.let { stringResource(R.string.photoRank, stringResource(it.label())) },
-        increase?.let { stringResource(R.string.photoNewBest, it) },
-    )
-    if (lines.isEmpty()) return
-    Text(
-        lines.joinToString("\n"),
-        fontSize = 13.sp,
+    if (difficulty == null && rank == null && increase == null) return
+    Row(
         modifier = Modifier
-            .background(FromPhotoColor, RoundedCornerShape(6.dp))
-            .padding(6.dp)
-            .testTag("photoExtras")
-    )
+            .fillMaxWidth()
+            .taikoFrame(TaikoColors.Check, TaikoShapes.Control)
+            .padding(10.dp)
+            .testTag("photoExtras"),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        rank?.let { TaikoRankBadge(it) }
+        Column(Modifier.weight(1f)) {
+            increase?.let { TaikoLabel(stringResource(R.string.photoNewBest, it), fontSize = 18.sp) }
+            rank?.let { TaikoBody(stringResource(R.string.photoRank, stringResource(it.label()))) }
+            difficulty?.let { TaikoBody(stringResource(R.string.photoDifficulty, stringResource(it.name()))) }
+        }
+    }
+}
+
+/** A search hit, as a small version of the song list's card. */
+@Composable
+private fun SongResult(song: Song, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .taikoFrame(song.genre.getColor(), TaikoShapes.Control)
+            .clickable(role = Role.Button, onClick = onClick)
+            .testTag("songResult")
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .taikoInset()
+                .padding(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            TaikoLabel(song.enName, fontSize = 18.sp)
+            TaikoBody(song.jpName, fontSize = 12.sp, color = TaikoColors.Muted, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** The chosen song, laid out like its card in the song list. The details can't be edited. */
+@Composable
+private fun SelectedSong(song: Song, onChange: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        SongDetail("artistField") { TaikoBody(song.artist, fontSize = 12.sp, textAlign = TextAlign.Center) }
+        TaikoLabel(song.enName, fontSize = 26.sp, outline = 6.dp)
+        TaikoBody(song.jpName, color = TaikoColors.Muted, textAlign = TextAlign.Center)
+        SongDetail("seriesField") { TaikoBody(song.fromSeries, textAlign = TextAlign.Center) }
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SongDetail("genreField", Modifier.weight(1f)) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .taikoFrame(song.genre.getColor(), TaikoShapes.Pill)
+                    .padding(8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                TaikoLabel(stringResource(song.genre.getName()), maxLines = 1)
+            }
+        }
+        TaikoButton(
+            stringResource(R.string.change), onChange,
+            color = TaikoColors.Ka,
+            modifier = Modifier.testTag("changeSong"),
+        )
+    }
+}
+
+/** A read-only detail, which accessibility services see as a disabled field. */
+@Composable
+private fun SongDetail(tag: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(
+        modifier
+            .testTag(tag)
+            .semantics(mergeDescendants = true) { disabled() }
+    ) { content() }
+}
+
+@Composable
+private fun DifficultyPicker(song: Song, selected: DifficultyLevel?, onSelect: (DifficultyLevel) -> Unit) {
+    val levels = DifficultyLevel.values().filter { song.difficultyRating.ratingFor(it) != null }
+    val scroll = rememberScrollState()
+    // The harder ones start off screen, so bring whichever is chosen (often by the photo) into view.
+    LaunchedEffect(selected, scroll.maxValue) {
+        val index = levels.indexOf(selected)
+        if (index >= 0 && levels.size > 1 && scroll.maxValue in 1 until Int.MAX_VALUE) {
+            scroll.animateScrollTo(scroll.maxValue * index / (levels.size - 1))
+        }
+    }
+    Row(Modifier.horizontalScroll(scroll)) {
+        levels.forEach { level ->
+            val isSelected = level == selected
+            Box(Modifier.taikoGlow(isSelected, RoundedCornerShape(16.dp))) {
+                DifficultyButton(
+                    modifier = Modifier
+                        .alpha(if (selected == null || isSelected) 1f else 0.5f)
+                        .testTag("difficulty_$level"),
+                    difficulty = song.difficultyRating.ratingFor(level)!!,
+                    difficultyLevel = level,
+                    selected = isSelected,
+                    onClick = { onSelect(level) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CrownPicker(selected: PassStatus?, onSelect: (PassStatus) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Four across only while "Donderful" fits on one line, allowing for large system text.
+        val columns = if (maxWidth < CrownsInOneRow * LocalDensity.current.fontScale) 2 else 4
+        Column {
+            PassStatus.values().reversed().chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { status -> CrownTile(status, selected, Modifier.weight(1f), onSelect) }
+                }
+            }
+        }
+    }
+}
+
+private val CrownsInOneRow = 296.dp
+
+@Composable
+private fun CrownTile(status: PassStatus, selected: PassStatus?, modifier: Modifier, onSelect: (PassStatus) -> Unit) {
+    TaikoChoice(
+        selected = status == selected,
+        anySelected = selected != null,
+        onClick = { onSelect(status) },
+        color = status.tileColor(),
+        modifier = modifier
+            .heightIn(min = 106.dp)
+            .testTag("crown_$status"),
+    ) {
+        TaikoCrown(status, Modifier.width(44.dp))
+        TaikoLabel(stringResource(status.label()), fontSize = 11.sp, outline = 3.dp, maxLines = 2)
+    }
+}
+
+@Composable
+private fun ControllerPicker(selected: PeripheralType, onSelect: (PeripheralType) -> Unit) {
+    Column {
+        PeripheralType.values().toList().chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth()) {
+                pair.forEach { type ->
+                    TaikoChoice(
+                        selected = type == selected,
+                        anySelected = true,
+                        onClick = { onSelect(type) },
+                        color = type.tileColor(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(64.dp)
+                            .testTag("peripheral_$type"),
+                    ) {
+                        TaikoLabel(stringResource(type.label()), fontSize = 17.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The numbers, stacked as tallies under the score. */
+@Composable
+private fun ResultsPanel(viewModel: SubmitScoreViewModel) {
+    val form = viewModel.form
+    val gaugeFromPhoto = PhotoDetail.GAUGE in viewModel.detailsFromPhoto
+
+    @Composable
+    fun Tally(
+        field: OcrField,
+        @StringRes label: Int,
+        tag: String,
+        color: Color,
+        striped: Boolean = false,
+        hero: Boolean = false,
+    ) {
+        val fromPhoto = field in viewModel.fromPhoto
+        TaikoNumberRow(
+            label = stringResource(label),
+            value = form.valueOf(field),
+            onValueChange = { viewModel.setNumber(field, it) },
+            labelColor = color,
+            striped = striped,
+            background = if (hero) TaikoColors.Don else null,
+            fontSize = if (hero) 36.sp else 25.sp,
+            needsCheck = fromPhoto,
+            modifier = Modifier.testTag(if (fromPhoto) "${tag}_fromPhoto" else tag),
+        )
+    }
+
+    TaikoPanel(
+        title = stringResource(R.string.results),
+        color = TaikoColors.Don,
+        needsCheck = viewModel.fromPhoto.isNotEmpty() || gaugeFromPhoto,
+    ) {
+        Tally(OcrField.POINTS, R.string.points, "pointsField", Color.White, hero = true)
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Tally(OcrField.GOOD, R.string.good, "goodField", TaikoColors.Good, striped = true)
+            Tally(OcrField.OK, R.string.ok, "okField", TaikoColors.Ok)
+            Tally(OcrField.BAD, R.string.bad, "badField", TaikoColors.Bad, striped = true)
+            Tally(OcrField.DRUM_ROLL, R.string.drumRoll, "drumRollField", TaikoColors.Roll)
+            Tally(OcrField.COMBO, R.string.maxCombo, "comboField", TaikoColors.Combo, striped = true)
+        }
+        TaikoGauge(form.gauge.toIntOrNull() ?: 0)
+        TaikoNumberRow(
+            label = stringResource(R.string.soulGauge),
+            value = form.gauge,
+            onValueChange = viewModel::setGauge,
+            labelColor = TaikoColors.Check,
+            suffix = "%",
+            maxDigits = 3,
+            needsCheck = gaugeFromPhoto,
+            modifier = Modifier.testTag(if (gaugeFromPhoto) "gaugeField_fromPhoto" else "gaugeField"),
+        )
+    }
+}
+
+private fun loadThumbnail(context: Context, uri: Uri): ImageBitmap? = runCatching {
+    val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }?.asImageBitmap()
+}.getOrNull()
+
+/** A fresh cache file + FileProvider URI for the camera app to write into. */
+private fun newPhotoUri(context: Context): Uri {
+    val dir = File(context.cacheDir, "photos").apply { mkdirs() }
+    val file = File(dir, "results_${System.currentTimeMillis()}.jpg")
+    return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+}
+
+private fun PassStatus.tileColor(): Color = when (this) {
+    PassStatus.FAIL -> Color(0xFF8D8985)
+    PassStatus.PASS -> Color(0xFF5FA8B5)
+    PassStatus.FULL_COMBO -> TaikoColors.Gold
+    PassStatus.DONDER_FULL_COMBO -> TaikoColors.Purple
+}
+
+private fun PeripheralType.tileColor(): Color = when (this) {
+    PeripheralType.DRUM -> TaikoColors.Don
+    PeripheralType.TOUCH_SCREEN -> TaikoColors.Ka
+    PeripheralType.CONTROLLER_KEYBOARD -> TaikoColors.Green
+    PeripheralType.UNKNOWN -> TaikoColors.Purple
 }
 
 @StringRes
@@ -298,161 +584,6 @@ private fun ScoreRank.label(): Int = when (this) {
     ScoreRank.MIYABI_PINK -> R.string.rankMiyabiPink
     ScoreRank.MIYABI_PURPLE -> R.string.rankMiyabiPurple
     ScoreRank.KIWAMI -> R.string.rankKiwami
-}
-
-@Composable
-private fun SongResult(song: Song, onClick: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .testTag("songResult")
-            .padding(vertical = 6.dp)
-    ) {
-        Box(
-            Modifier
-                .size(width = 8.dp, height = 36.dp)
-                .background(song.genre.getColor(), RoundedCornerShape(4.dp))
-        )
-        Column(Modifier.padding(start = 12.dp)) {
-            Text(song.enName, style = MaterialTheme.typography.bodyLarge)
-            Text(song.jpName, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-        }
-    }
-}
-
-/** The chosen song, with its details shown in locked (disabled) fields. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SelectedSong(song: Song, onChange: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                TaikoText(song.enName, fontSize = 20.sp, outlineSize = 10f, textAlign = null)
-                Text(song.jpName, color = Color.Gray)
-            }
-            TextButton(onClick = onChange, modifier = Modifier.testTag("changeSong")) {
-                Text(stringResource(R.string.change))
-            }
-        }
-        LockedField(R.string.artist, song.artist, "artistField")
-        LockedField(R.string.series, song.fromSeries.ifBlank { "-" }, "seriesField")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            LockedField(R.string.genre, stringResource(song.genre.getName()), "genreField", Modifier.weight(1f))
-            Box(
-                Modifier
-                    .padding(start = 8.dp)
-                    .size(40.dp)
-                    .background(song.genre.getColor(), RoundedCornerShape(8.dp))
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LockedField(@StringRes label: Int, value: String, tag: String, modifier: Modifier = Modifier.fillMaxWidth()) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = {},
-        enabled = false,
-        label = { Text(stringResource(label)) },
-        singleLine = true,
-        modifier = modifier.testTag(tag)
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun NumberField(
-    @StringRes label: Int,
-    value: String,
-    tag: String,
-    fromPhoto: Boolean,
-    modifier: Modifier,
-    onChange: (String) -> Unit
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { typed -> onChange(typed.filter(Char::isDigit).take(9)) },
-        label = { Text(stringResource(label), maxLines = 1) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        colors = TextFieldDefaults.outlinedTextFieldColors(
-            containerColor = if (fromPhoto) FromPhotoColor else Color.Transparent
-        ),
-        modifier = modifier.testTag(if (fromPhoto) "${tag}_fromPhoto" else tag)
-    )
-}
-
-private val FromPhotoColor = Color(0xFFFFF3C4)
-
-/** Camera / gallery buttons, thumbnail and what the OCR found. */
-@Composable
-private fun PhotoSection(status: PhotoStatus, photoUri: Uri?, onCamera: () -> Unit, onGallery: () -> Unit) {
-    val context = LocalContext.current
-    val thumbnail by produceState<ImageBitmap?>(null, photoUri) {
-        value = photoUri?.let { uri -> withContext(Dispatchers.IO) { loadThumbnail(context, uri) } }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel(R.string.photo)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = onCamera, modifier = Modifier.testTag("takePhoto")) { Text(stringResource(R.string.takePhoto)) }
-            OutlinedButton(onClick = onGallery, modifier = Modifier.testTag("pickPhoto")) { Text(stringResource(R.string.pickPhoto)) }
-            thumbnail?.let {
-                Image(it, contentDescription = null, modifier = Modifier
-                    .size(width = 96.dp, height = 54.dp)
-                    .clip(RoundedCornerShape(6.dp)))
-            }
-        }
-        val message = when (status) {
-            PhotoStatus.None -> stringResource(R.string.photoHint)
-            PhotoStatus.Reading -> stringResource(R.string.photoReading)
-            is PhotoStatus.Done -> when (val r = status.result) {
-                is OcrResult.Recognised -> stringResource(R.string.photoRecognised, r.gameName, status.filled, r.readings.size)
-                is OcrResult.NotRecognised -> stringResource(R.string.photoNotRecognised)
-                is OcrResult.Failed -> stringResource(R.string.photoFailed, r.message)
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (status == PhotoStatus.Reading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            Text(message, fontSize = 13.sp, color = Color.DarkGray, modifier = Modifier.testTag("photoStatus"))
-        }
-    }
-}
-
-private fun loadThumbnail(context: Context, uri: Uri): ImageBitmap? = runCatching {
-    val opts = BitmapFactory.Options().apply { inSampleSize = 8 }
-    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }?.asImageBitmap()
-}.getOrNull()
-
-/** A fresh cache file + FileProvider URI for the camera app to write into. */
-private fun newPhotoUri(context: Context): Uri {
-    val dir = File(context.cacheDir, "photos").apply { mkdirs() }
-    val file = File(dir, "results_${System.currentTimeMillis()}.jpg")
-    return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-}
-
-@Composable
-private fun CrownOption(status: PassStatus, selected: Boolean, onClick: () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .width(76.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .border(
-                if (selected) BorderStroke(3.dp, Color.Black) else BorderStroke(1.dp, Color.LightGray),
-                RoundedCornerShape(8.dp)
-            )
-            .clickable(onClick = onClick)
-            .testTag("crown_$status")
-            .padding(6.dp)
-    ) {
-        Image(painterResource(status.icon()), contentDescription = null, modifier = Modifier.size(32.dp))
-        Text(stringResource(status.label()), fontSize = 11.sp, maxLines = 1)
-    }
 }
 
 @StringRes
