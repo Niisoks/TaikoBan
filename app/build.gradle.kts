@@ -13,7 +13,9 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.example.taikoban"
+        // The id on Play and what Google sign-in is registered against, so don't change it again.
+        // The code package (namespace) is still com.example.taikoban; that only names R and BuildConfig.
+        applicationId = "com.niisoks.taikoban"
         minSdk = 24
         targetSdk = 34
         versionCode = 1
