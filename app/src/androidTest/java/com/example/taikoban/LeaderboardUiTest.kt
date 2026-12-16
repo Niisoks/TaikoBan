@@ -1,6 +1,7 @@
 package com.example.taikoban
 
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -73,6 +74,7 @@ class LeaderboardUiTest {
     @Test
     fun submittingFromTheBoardComesBackToItWithTheScore() {
         openGurenge()
+        rule.onNodeWithTag("difficulty_HARD").assertContentDescriptionContains("Your best: No crown")
         scrollBoardTo(hasTestTag("submitForSong"))
         rule.onNodeWithTag("submitForSong").performClick()
 
@@ -92,6 +94,10 @@ class LeaderboardUiTest {
         scrollBoardTo(hasTestTag("standing_local"))
         rule.onNodeWithTag("standing_local").assertIsDisplayed()
         rule.onAllNodesWithText("912340", useUnmergedTree = true).onFirst().assertExists()
+
+        scrollBoardTo(hasTestTag("difficulty_HARD"))
+        rule.onNodeWithTag("difficulty_HARD").assertContentDescriptionContains("Your best: Clear")
+        rule.onNodeWithTag("difficulty_EXTREME").assertContentDescriptionContains("Your best: No crown")
 
         // And it's all still there after a rotation.
         rule.activityRule.scenario.recreate()

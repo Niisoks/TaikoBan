@@ -91,4 +91,9 @@
     <string name="positionDescription">Place %1$d</string>
     <string name="detailsShown">Details shown</string>
     <string name="detailsHidden">Details hidden</string>
+    <string name="crownYours">You</string>
+    <string name="crownTop">Top</string>
+    <string name="crownYoursDescription">Your best: %1$s</string>
+    <string name="crownTopDescription">Best overall: %1$s</string>
+    <string name="noCrown">No crown</string>
 </resources>

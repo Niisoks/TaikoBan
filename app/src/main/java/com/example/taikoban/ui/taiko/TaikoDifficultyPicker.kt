@@ -19,7 +19,10 @@ import com.example.taikoban.ui.difficulty.DifficultyButton
 
 private val CardGlow = RoundedCornerShape(16.dp)
 
-/** The song's difficulty cards, one selectable. [crownFor] is the crown drawn on each card. */
+/**
+ * The song's difficulty cards, one selectable. [crownFor] is the crown drawn on each card. With
+ * [yourCrownFor] as well, each card shows both: the player's own and the best of anyone.
+ */
 @Composable
 fun TaikoDifficultyPicker(
     song: Song,
@@ -27,6 +30,7 @@ fun TaikoDifficultyPicker(
     onSelect: (DifficultyLevel) -> Unit,
     modifier: Modifier = Modifier,
     crownFor: (DifficultyLevel) -> PassStatus = { PassStatus.FAIL },
+    yourCrownFor: ((DifficultyLevel) -> PassStatus)? = null,
 ) {
     val levels = DifficultyLevel.values().filter { song.difficultyRating.ratingFor(it) != null }
     val scroll = rememberScrollState()
@@ -48,6 +52,7 @@ fun TaikoDifficultyPicker(
                     difficulty = song.difficultyRating.ratingFor(level)!!,
                     difficultyLevel = level,
                     passStatus = crownFor(level),
+                    yourPassStatus = yourCrownFor?.invoke(level),
                     selected = isSelected,
                     onClick = { onSelect(level) },
                 )

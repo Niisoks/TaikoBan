@@ -141,7 +141,11 @@ private fun LeaderboardContent(
     }
 
     val board = remember(entries, difficulty, controller) { entries.leaderboard(difficulty, controller) }
+    // Across every controller: the filter only narrows the rankings.
     val topCrowns = remember(entries) { getHighestScores(entries) }
+    val yourCrowns = remember(entries, you) {
+        getHighestScores(entries.filter { it.user.uid == you.uid }.toMutableList())
+    }
 
     LazyColumn(
         modifier = modifier
@@ -159,15 +163,8 @@ private fun LeaderboardContent(
                     song = song,
                     selected = difficulty,
                     onSelect = { difficulty = it },
-                    crownFor = { level ->
-                        when (level) {
-                            DifficultyLevel.EASY -> topCrowns.easy
-                            DifficultyLevel.MEDIUM -> topCrowns.medium
-                            DifficultyLevel.HARD -> topCrowns.hard
-                            DifficultyLevel.EXTREME -> topCrowns.extreme
-                            DifficultyLevel.EXTRA_EXTREME -> topCrowns.extraExtreme
-                        }
-                    },
+                    crownFor = { topCrowns[it] },
+                    yourCrownFor = { yourCrowns[it] },
                 )
                 ControllerFilter(controller, onSelect = { controller = it })
             }
