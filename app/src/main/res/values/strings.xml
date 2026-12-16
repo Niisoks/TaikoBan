@@ -186,7 +186,9 @@
     <string name="songSeriesHint">Anime or game it\'s from</string>
     <string name="starLevels">Star levels</string>
     <string name="starsOptional">%1$s (optional)</string>
-    <string name="songPhotoHint">Take or pick a photo of a results screen to read the Japanese title.</string>
+    <string name="songPhotoHint">Take or pick a photo of the song select screen to fill this in (a results screen gives just the Japanese title).</string>
+    <string name="songPhoto">Photo</string>
+    <string name="songPhotoSelectRead">%1$s: filled %2$d details. Check the highlighted ones.</string>
     <string name="songPhotoRead">%1$s: read the Japanese title. Check it below.</string>
     <string name="songPhotoNoTitle">Found the results screen, but couldn\'t read the title. Type it in.</string>
     <string name="songPhotoNotRecognised">Couldn\'t find a results screen in this photo. Type the details in.</string>

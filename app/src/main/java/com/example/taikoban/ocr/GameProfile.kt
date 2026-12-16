@@ -21,15 +21,15 @@ class DigitTemplate(val digit: Char, val pixels: FloatArray, val aspect: Double)
 class GameProfile(
     val id: String,
     val name: String,
-    val minInliers: Int,
+    override val minInliers: Int,
     /** Minimum label-region correlation after warping (see ScreenLocator.verify). */
-    val minVerify: Double,
-    val verifyRect: Rect,
+    override val minVerify: Double,
+    override val verifyRect: Rect,
     val margin: Double,
     val glyphW: Int,
     val glyphH: Int,
     val longEdge: Int,
-    val ratio: Double,
+    override val ratio: Double,
     val aspectPenalty: Double,
     val inkSkip: Double,
     val inkColumn: Double,
@@ -38,13 +38,11 @@ class GameProfile(
     val rightEdges: Map<OcrField, Double>,
     private val fontOf: Map<OcrField, String>,
     private val templates: Map<String, List<DigitTemplate>>,
-    val reference: Mat,
-    val keypoints: MatOfKeyPoint,
-    val descriptors: Mat,
+    override val reference: Mat,
+    override val keypoints: MatOfKeyPoint,
+    override val descriptors: Mat,
     val screenReader: ScreenReader,
-) {
-    val referenceWidth: Int get() = reference.cols()
-    val referenceHeight: Int get() = reference.rows()
+) : LocatorReference {
 
     fun templatesFor(field: OcrField): List<DigitTemplate> = templates.getValue(fontOf.getValue(field))
 

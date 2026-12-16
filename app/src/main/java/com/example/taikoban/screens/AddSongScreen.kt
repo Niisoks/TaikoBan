@@ -39,9 +39,9 @@ import com.example.taikoban.objects.SongProblem
 import com.example.taikoban.objects.duplicateIn
 import com.example.taikoban.objects.problems
 import com.example.taikoban.objects.requiredLevels
-import com.example.taikoban.ocr.NewSongPhoto
-import com.example.taikoban.ocr.ScoreImageReader
-import com.example.taikoban.ocr.TitleTextReader
+import com.example.taikoban.ocr.NewSongReader
+import com.example.taikoban.ocr.SongField
+import com.example.taikoban.ocr.SongPhotoOutcome
 import com.example.taikoban.ui.common.rememberPhotoPicker
 import com.example.taikoban.ui.taiko.TaikoBody
 import com.example.taikoban.ui.taiko.TaikoBubble
@@ -58,12 +58,10 @@ import com.example.taikoban.ui.taiko.festivalGround
 import com.example.taikoban.viewModels.AddSongViewModel
 import com.example.taikoban.viewModels.LocalScoreBoardViewModel
 import com.example.taikoban.viewModels.SongPhotoStatus
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
- * Adds a song that isn't in the list, as unverified. A results photo can fill the Japanese title;
- * the rest is typed. [initialTitle] is what was searched for, [initialPhoto] the submit form's photo.
+ * Adds a song that isn't in the list, as unverified. A photo of a song select screen fills most of
+ * the form (titles, artist or series, genre, stars); a results screen only the Japanese title. [initialTitle] is what was searched for, [initialPhoto] the submit form's photo.
  * [onAdded] gets the new song.
  */
 @Composable
@@ -81,14 +79,11 @@ fun AddSongScreen(
     val problems = form.problems(songs)
 
     val context = LocalContext.current
-    val titleReader = remember { TitleTextReader() }
+    val reader = remember { NewSongReader(context.applicationContext) }
     var photoUri by rememberSaveable { mutableStateOf(initialPhoto) }
     fun readPhoto(uri: Uri) {
         photoUri = uri
-        formViewModel.readPhoto {
-            val photo = withContext(Dispatchers.Default) { ScoreImageReader.get(context).readForNewSong(uri) }
-            photo to (photo as? NewSongPhoto.Recognised)?.title?.let { titleReader.read(it) }
-        }
+        formViewModel.readPhoto { reader.read(uri) }
     }
     val photos = rememberPhotoPicker(::readPhoto)
     // The submit form's photo comes along, so read it straight away.
@@ -125,38 +120,44 @@ fun AddSongScreen(
                 reading = status == SongPhotoStatus.Reading,
                 onCamera = photos.camera,
                 onGallery = photos.gallery,
+                title = stringResource(R.string.songPhoto),
             )
 
+            val fromPhoto = formViewModel.fromPhoto
             TaikoPanel(
                 title = stringResource(R.string.song),
                 color = form.genre?.getColor() ?: TaikoColors.Teal,
-                needsCheck = formViewModel.jpNameFromPhoto,
+                needsCheck = fromPhoto.isNotEmpty(),
             ) {
-                TaikoTextField(
-                    form.enName, formViewModel::setEnName, stringResource(R.string.songEnglishTitleHint),
-                    Modifier.testTag("enNameField"), label = stringResource(R.string.songEnglishTitle),
-                )
-                TaikoTextField(
-                    form.jpName, formViewModel::setJpName, stringResource(R.string.songJapaneseTitleHint),
-                    Modifier.testTag(if (formViewModel.jpNameFromPhoto) "jpNameField_fromPhoto" else "jpNameField"),
-                    label = stringResource(R.string.songJapaneseTitle),
-                    needsCheck = formViewModel.jpNameFromPhoto,
-                )
-                TaikoTextField(
-                    form.artist, formViewModel::setArtist, stringResource(R.string.songArtistHint),
-                    Modifier.testTag("artistInput"), label = stringResource(R.string.songArtist),
-                )
-                TaikoTextField(
-                    form.series, formViewModel::setSeries, stringResource(R.string.songSeriesHint),
-                    Modifier.testTag("seriesInput"), label = stringResource(R.string.songSeries),
-                )
+                @Composable
+                fun Field(field: SongField, value: String, onChange: (String) -> Unit, @StringRes hint: Int, @StringRes label: Int, tag: String) {
+                    val checked = field in fromPhoto
+                    TaikoTextField(
+                        value, onChange, stringResource(hint),
+                        Modifier.testTag(if (checked) "${tag}_fromPhoto" else tag),
+                        label = stringResource(label),
+                        needsCheck = checked,
+                    )
+                }
+                Field(SongField.EN_NAME, form.enName, formViewModel::setEnName, R.string.songEnglishTitleHint, R.string.songEnglishTitle, "enNameField")
+                Field(SongField.JP_NAME, form.jpName, formViewModel::setJpName, R.string.songJapaneseTitleHint, R.string.songJapaneseTitle, "jpNameField")
+                Field(SongField.ARTIST, form.artist, formViewModel::setArtist, R.string.songArtistHint, R.string.songArtist, "artistInput")
+                Field(SongField.SERIES, form.series, formViewModel::setSeries, R.string.songSeriesHint, R.string.songSeries, "seriesInput")
             }
 
-            TaikoPanel(title = stringResource(R.string.genre), color = form.genre?.getColor() ?: TaikoColors.Amber) {
+            TaikoPanel(
+                title = stringResource(R.string.genre),
+                color = form.genre?.getColor() ?: TaikoColors.Amber,
+                needsCheck = formViewModel.genreFromPhoto,
+            ) {
                 GenrePicker(form.genre, formViewModel::selectGenre)
             }
 
-            TaikoPanel(title = stringResource(R.string.starLevels), color = TaikoColors.Purple) {
+            TaikoPanel(
+                title = stringResource(R.string.starLevels),
+                color = TaikoColors.Purple,
+                needsCheck = formViewModel.starsFromPhoto.isNotEmpty(),
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     DifficultyLevel.values().forEachIndexed { i, level ->
                         val name = stringResource(level.name())
@@ -167,6 +168,7 @@ fun AddSongScreen(
                             labelColor = level.color(),
                             striped = i % 2 == 0,
                             maxDigits = 2,
+                            needsCheck = level in formViewModel.starsFromPhoto,
                             modifier = Modifier.testTag("stars_$level"),
                         )
                     }
@@ -220,11 +222,12 @@ private fun GenrePicker(selected: Genre?, onSelect: (Genre) -> Unit) {
 private fun SongPhotoStatus.message(): String = when (this) {
     SongPhotoStatus.None -> stringResource(R.string.songPhotoHint)
     SongPhotoStatus.Reading -> stringResource(R.string.photoReading)
-    is SongPhotoStatus.Done -> when (val p = photo) {
-        is NewSongPhoto.Recognised ->
-            if (title != null) stringResource(R.string.songPhotoRead, p.gameName) else stringResource(R.string.songPhotoNoTitle)
-        NewSongPhoto.NotRecognised -> stringResource(R.string.songPhotoNotRecognised)
-        is NewSongPhoto.Failed -> stringResource(R.string.photoFailed, p.message)
+    is SongPhotoStatus.Done -> when (val o = outcome) {
+        is SongPhotoOutcome.SongSelect -> stringResource(R.string.songPhotoSelectRead, o.gameName, filled)
+        is SongPhotoOutcome.Results ->
+            if (filled > 0) stringResource(R.string.songPhotoRead, o.gameName) else stringResource(R.string.songPhotoNoTitle)
+        SongPhotoOutcome.NotRecognised -> stringResource(R.string.songPhotoNotRecognised)
+        is SongPhotoOutcome.Failed -> stringResource(R.string.photoFailed, o.message)
     }
 }
 

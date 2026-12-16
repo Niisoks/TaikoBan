@@ -37,3 +37,6 @@ app/src/androidTest/assets/ocr-samples/
 
 # Song select screen photos (reference for reading songs, kept local only)
 songSelect/
+
+# Song select screen samples for device tests (other people's images, kept local only)
+app/src/androidTest/assets/song-select-samples/

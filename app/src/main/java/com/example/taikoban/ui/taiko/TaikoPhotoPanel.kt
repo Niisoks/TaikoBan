@@ -38,13 +38,14 @@ fun TaikoPhotoPanel(
     reading: Boolean,
     onCamera: () -> Unit,
     onGallery: () -> Unit,
+    title: String = stringResource(R.string.photo),
     extras: @Composable ColumnScope.() -> Unit = {},
 ) {
     val context = LocalContext.current
     val thumbnail by produceState<ImageBitmap?>(null, photoUri) {
         value = photoUri?.let { uri -> withContext(Dispatchers.IO) { loadThumbnail(context, uri) } }
     }
-    TaikoPanel(title = stringResource(R.string.photo), color = TaikoColors.Orange) {
+    TaikoPanel(title = title, color = TaikoColors.Orange) {
         thumbnail?.let {
             Image(
                 bitmap = it,

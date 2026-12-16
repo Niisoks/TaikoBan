@@ -15,9 +15,12 @@ import com.example.taikoban.objects.SongProblem
 import com.example.taikoban.objects.Verification
 import com.example.taikoban.objects.problems
 import com.example.taikoban.objects.toSong
-import com.example.taikoban.ocr.NewSongPhoto
+import com.example.taikoban.ocr.SongField
+import com.example.taikoban.ocr.SongPhotoOutcome
+import com.example.taikoban.ocr.SongPhotoValues
 import com.example.taikoban.ocr.cleanTitle
 import com.example.taikoban.viewModels.AddSongViewModel
+import com.example.taikoban.viewModels.SongPhotoStatus
 import com.example.taikoban.viewModels.LocalScoreBoardViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -156,24 +159,59 @@ class AddSongTest {
         assertEquals(Verification.UNVERIFIED, song.toEntity(5).copy(verification = "SOMETHING_NEW").toSong()!!.verification)
     }
 
+    private val results = SongPhotoOutcome.Results("Nijiiro", readTitle = true)
+    private val songSelect = SongPhotoOutcome.SongSelect("Nijiiro")
+
     @Test
-    fun aTitleFromThePhotoFillsOnlyWhatWasntTyped() {
+    fun aTitleFromAResultsPhotoFillsOnlyWhatWasntTyped() {
         val vm = AddSongViewModel()
-        val photo = NewSongPhoto.Recognised("Nijiiro", null)
-        vm.applyPhoto(photo, "魔導幻想曲")
+        vm.applyPhoto(results, SongPhotoValues(text = mapOf(SongField.JP_NAME to "魔導幻想曲")))
         assertEquals("魔導幻想曲", vm.form.jpName)
-        assertTrue(vm.jpNameFromPhoto)
+        assertEquals(setOf(SongField.JP_NAME), vm.fromPhoto)
 
         // A newer photo with no title clears the old photo's guess.
-        vm.applyPhoto(photo, null)
+        vm.applyPhoto(SongPhotoOutcome.Results("Nijiiro", readTitle = false), SongPhotoValues())
         assertEquals("", vm.form.jpName)
-        assertFalse(vm.jpNameFromPhoto)
+        assertEquals(emptySet<SongField>(), vm.fromPhoto)
 
         // What the player typed stays.
         vm.setJpName("千本桜")
-        vm.applyPhoto(photo, "魔導幻想曲")
+        vm.applyPhoto(results, SongPhotoValues(text = mapOf(SongField.JP_NAME to "魔導幻想曲")))
         assertEquals("千本桜", vm.form.jpName)
-        assertFalse(vm.jpNameFromPhoto)
+        assertEquals(emptySet<SongField>(), vm.fromPhoto)
+    }
+
+    @Test
+    fun aSongSelectPhotoFillsTheFormAndHighlightsIt() {
+        val vm = AddSongViewModel()
+        vm.prefill("windmil") // what was searched for: a photo may replace it
+        vm.setArtist("Someone") // typed: a photo may not
+        val read = SongPhotoValues(
+            text = mapOf(SongField.EN_NAME to "The Windmill Song", SongField.SERIES to "Klonoa", SongField.ARTIST to "Wrong"),
+            genre = Genre.GAME_MUSIC,
+            stars = mapOf(DifficultyLevel.EASY to 4, DifficultyLevel.MEDIUM to 6, DifficultyLevel.HARD to 6),
+        )
+        vm.applyPhoto(songSelect, read)
+
+        assertEquals("The Windmill Song", vm.form.enName)
+        assertEquals("Klonoa", vm.form.series)
+        assertEquals("Someone", vm.form.artist)
+        assertEquals(Genre.GAME_MUSIC, vm.form.genre)
+        assertEquals("6", vm.form.starsFor(DifficultyLevel.HARD))
+        assertEquals(setOf(SongField.EN_NAME, SongField.SERIES), vm.fromPhoto)
+        assertTrue(vm.genreFromPhoto)
+        assertEquals(setOf(DifficultyLevel.EASY, DifficultyLevel.MEDIUM, DifficultyLevel.HARD), vm.starsFromPhoto)
+        assertEquals(SongPhotoStatus.Done(songSelect, 6), vm.photoStatus)
+
+        // Editing a value drops its highlight; a newer photo clears what the old one filled.
+        vm.setStars(DifficultyLevel.HARD, "7")
+        vm.applyPhoto(songSelect, SongPhotoValues(stars = mapOf(DifficultyLevel.EXTREME to 9)))
+        assertEquals("", vm.form.enName)
+        assertEquals(null, vm.form.genre)
+        assertEquals("", vm.form.starsFor(DifficultyLevel.EASY))
+        assertEquals("7", vm.form.starsFor(DifficultyLevel.HARD))
+        assertEquals("9", vm.form.starsFor(DifficultyLevel.EXTREME))
+        assertEquals(setOf(DifficultyLevel.EXTREME), vm.starsFromPhoto)
     }
 
     @Test

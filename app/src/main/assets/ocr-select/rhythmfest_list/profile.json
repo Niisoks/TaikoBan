@@ -1,0 +1,159 @@
+{
+ "name": "Taiko no Tatsujin: Rhythm Festival (Switch), song list",
+ "minInliers": 15,
+ "minVerify": 0.5,
+ "ratio": 0.75,
+ "longEdge": 1600,
+ "verify": [
+  43,
+  105,
+  665,
+  150
+ ],
+ "jpTitle": [
+  40,
+  6,
+  670,
+  28
+ ],
+ "title": [
+  40,
+  24,
+  670,
+  74
+ ],
+ "subtitle": [
+  40,
+  74,
+  670,
+  100
+ ],
+ "slots": [
+  {
+   "level": "EASY",
+   "card": [
+    43,
+    105,
+    196,
+    184
+   ],
+   "dots": [
+    49,
+    171,
+    160,
+    180
+   ],
+   "number": [
+    133,
+    141,
+    167,
+    168
+   ]
+  },
+  {
+   "level": "MEDIUM",
+   "card": [
+    198,
+    105,
+    351,
+    184
+   ],
+   "dots": [
+    204,
+    171,
+    315,
+    180
+   ],
+   "number": [
+    288,
+    141,
+    322,
+    168
+   ]
+  },
+  {
+   "level": "HARD",
+   "card": [
+    353,
+    105,
+    506,
+    184
+   ],
+   "dots": [
+    359,
+    171,
+    470,
+    180
+   ],
+   "number": [
+    443,
+    141,
+    477,
+    168
+   ]
+  },
+  {
+   "level": "EXTREME",
+   "card": [
+    508,
+    105,
+    661,
+    184
+   ],
+   "dots": [
+    514,
+    171,
+    625,
+    180
+   ],
+   "number": [
+    598,
+    141,
+    632,
+    168
+   ]
+  }
+ ],
+ "features": [
+  [
+   40,
+   102,
+   670,
+   186
+  ]
+ ],
+ "transform": "similarity",
+ "genrePatches": [
+  [
+   2,
+   30,
+   14,
+   150
+  ],
+  [
+   697,
+   30,
+   708,
+   150
+  ]
+ ],
+ "genreColours": {
+  "POP": [
+   34,
+   155,
+   184
+  ],
+  "NAMCO_ORIGINAL": [
+   247,
+   90,
+   21
+  ],
+  "VARIETY": [
+   142,
+   207,
+   35
+  ]
+ },
+ "maxGenreDistance": 60,
+ "id": "rhythmfest_list"
+}

@@ -141,7 +141,7 @@ class ScoreImageReader(private val context: Context) {
     }
 
     /** Decodes with EXIF rotation applied and a coarse power-of-two downsample for big photos. */
-    private fun decode(uri: Uri): Bitmap? {
+    fun decode(uri: Uri): Bitmap? {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
