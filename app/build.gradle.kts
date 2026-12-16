@@ -1,3 +1,5 @@
+import java.util.Properties
+
 
 plugins {
     id("com.android.application")
@@ -7,6 +9,17 @@ plugins {
 
 var composeVersion = "1.5.4"
 val roomVersion = "2.5.2"
+
+// Supabase settings come from local.properties (gitignored) or the environment (CI), never from git.
+// Only the URL and the publishable key go into the app: the secret key bypasses every access rule.
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+fun supabaseSetting(name: String): String {
+    val value = (localProperties.getProperty(name) ?: System.getenv(name) ?: "").trim()
+    check(!value.startsWith("sb_secret_")) { "$name holds a secret key. Only the publishable key may go in the app." }
+    return value
+}
 
 android {
     namespace = "com.example.taikoban"
@@ -23,6 +36,8 @@ android {
 
         // Puts every device test on the offline account, so tests never reach the backend.
         testInstrumentationRunner = "com.example.taikoban.OfflineTestRunner"
+        buildConfigField("String", "SUPABASE_URL", "\"${supabaseSetting("SUPABASE_URL")}\"")
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"${supabaseSetting("SUPABASE_PUBLISHABLE_KEY")}\"")
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -53,6 +68,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     composeOptions {
         kotlinCompilerExtensionVersion = "1.4.3"
