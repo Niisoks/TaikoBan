@@ -12,6 +12,12 @@ import androidx.compose.ui.unit.dp
 
 // Traditional wagara patterns, drawn as a single cached path each so scrolling stays cheap.
 
+private val FestivalGround = Color(0xFFFFC84A)
+private val FestivalTriangles = Color(0xFFF9BC38)
+
+/** The background of every Taiko styled page. */
+fun Modifier.festivalGround(): Modifier = urokoPattern(FestivalGround, FestivalTriangles)
+
 /** Uroko: rows of triangles, the festival ground behind a page. */
 fun Modifier.urokoPattern(ground: Color, triangle: Color): Modifier = clipToBounds().drawWithCache {
     val width = 48.dp.toPx()

@@ -1,9 +1,9 @@
 package com.example.taikoban.ui.taiko
 
 import android.app.Activity
+import android.view.Window
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,11 +22,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.WeakHashMap
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -57,7 +57,7 @@ fun TaikoHeader(
 ) {
     val curtain = TaikoColors.Don.darker(0.55f)
     StatusBarColor(curtain)
-    BoxWithConstraints(
+    Box(
         modifier
             .fillMaxWidth()
             .height(80.dp)
@@ -83,19 +83,13 @@ fun TaikoHeader(
         ) {
             Icon(Icons.Default.ArrowBack, contentDescription = backDescription, tint = TaikoColors.Ink)
         }
-        // Shrink to fit between the drum and the far edge. Kana and kanji are a full em wide, Latin about 0.64.
-        val ems = title.sumOf { if (it.code >= 0x2E80) 1.0 else 0.64 }.toFloat().coerceAtLeast(1f)
-        val titleSize = with(LocalDensity.current) {
-            minOf(30.sp.toPx(), (maxWidth - TitleInset * 2).toPx() / ems).toSp()
-        }
-        TaikoLabel(
+        TaikoFitLabel(
             title,
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(horizontal = TitleInset),
-            fontSize = titleSize,
+            fontSize = 30.sp,
             outline = 7.dp,
-            maxLines = 1,
         )
     }
 }
@@ -107,9 +101,32 @@ private fun StatusBarColor(color: Color) {
     DisposableEffect(context, color) {
         // No window in previews.
         val window = (context as? Activity)?.window
-        val before = window?.statusBarColor
-        window?.statusBarColor = color.toArgb()
-        onDispose { before?.let { window.statusBarColor = it } }
+        val restore = window?.let { StatusBarTint.apply(it, color.toArgb()) }
+        onDispose { restore?.invoke() }
+    }
+}
+
+/**
+ * Two banners overlap while navigating between pages, so the original colour can only be put back
+ * when the last one goes, not by whichever one happens to leave first.
+ */
+private object StatusBarTint {
+    private class State(val original: Int) {
+        var banners = 0
+    }
+
+    private val states = WeakHashMap<Window, State>()
+
+    fun apply(window: Window, color: Int): () -> Unit {
+        val state = states.getOrPut(window) { State(window.statusBarColor) }
+        state.banners++
+        window.statusBarColor = color
+        return {
+            if (--state.banners == 0) {
+                window.statusBarColor = state.original
+                states.remove(window)
+            }
+        }
     }
 }
 

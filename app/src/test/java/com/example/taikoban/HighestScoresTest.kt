@@ -38,6 +38,16 @@ class HighestScoresTest {
     }
 
     @Test
+    fun eachDifficultyCanBeLookedUp() {
+        for (level in DifficultyLevel.values()) {
+            val result = getHighestScores(mutableListOf(entry(PassStatus.FULL_COMBO, level)))
+            for (other in DifficultyLevel.values()) {
+                assertEquals(if (other == level) PassStatus.FULL_COMBO else PassStatus.FAIL, result[other])
+            }
+        }
+    }
+
+    @Test
     fun difficultiesAreTrackedSeparately() {
         val entries = mutableListOf(
             entry(PassStatus.DONDER_FULL_COMBO, DifficultyLevel.EASY),

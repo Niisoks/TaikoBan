@@ -14,9 +14,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.example.taikoban.objects.DifficultyLevel
 import com.example.taikoban.screens.SongListScreen
 import com.example.taikoban.screens.SongScoreboardScreen
 import com.example.taikoban.screens.SubmitScoreScreen
@@ -30,7 +35,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val navController = rememberNavController()
-            val viewModel = remember{LocalScoreBoardViewModel()}
+            // Scoped to the activity, so rotating doesn't throw away submitted scores.
+            val viewModel: LocalScoreBoardViewModel = viewModel()
 //            TaikoBanTheme {
                 // A surface container using the 'background' color from the theme
                 Box(
@@ -40,13 +46,50 @@ class MainActivity : ComponentActivity() {
                 ) {
                     NavHost(navController = navController, startDestination = NavLocation.SONG_LIST.route){
                         composable(NavLocation.SONG_LIST.route){ SongListScreen(navController, viewModel) }
-                        composable(NavLocation.SCOREBOARD.route){ SongScoreboardScreen(navController, viewModel) }
-                        composable(NavLocation.SUBMIT_SCORE.route){ SubmitScoreScreen(navController, viewModel) }
+                        composable(
+                            NavLocation.SCOREBOARD.route,
+                            arguments = listOf(
+                                navArgument(NavLocation.SONG_UID) { type = NavType.StringType },
+                                optionalArgument(NavLocation.DIFFICULTY),
+                            )
+                        ){ entry ->
+                            SongScoreboardScreen(
+                                navController,
+                                viewModel,
+                                songUid = entry.arguments?.getString(NavLocation.SONG_UID).orEmpty(),
+                                initialDifficulty = entry.difficulty(),
+                            )
+                        }
+                        composable(
+                            NavLocation.SUBMIT_SCORE.route,
+                            arguments = listOf(
+                                optionalArgument(NavLocation.SONG_UID),
+                                optionalArgument(NavLocation.DIFFICULTY),
+                            )
+                        ){ entry ->
+                            SubmitScoreScreen(
+                                navController,
+                                viewModel,
+                                initialSongUid = entry.arguments?.getString(NavLocation.SONG_UID),
+                                initialDifficulty = entry.difficulty(),
+                            )
+                        }
                     }
                 }
 //            }
         }
     }
+}
+
+private fun optionalArgument(name: String) = navArgument(name) {
+    type = NavType.StringType
+    nullable = true
+    defaultValue = null
+}
+
+private fun NavBackStackEntry.difficulty(): DifficultyLevel? {
+    val name = arguments?.getString(NavLocation.DIFFICULTY)
+    return DifficultyLevel.values().firstOrNull { it.name == name }
 }
 
 @Preview

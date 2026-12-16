@@ -18,7 +18,9 @@ data class User(
 data class ScoreBoardEntry(
     val score: Score,
     val user: User,
-    val type: PeripheralType = PeripheralType.UNKNOWN
+    val type: PeripheralType = PeripheralType.UNKNOWN,
+    /** Epoch milliseconds. */
+    val submittedAt: Long? = null
 )
 
 data class Song(
@@ -116,7 +118,15 @@ data class SongDifficultyStatus(
     val hard: PassStatus = PassStatus.FAIL,
     val extreme: PassStatus = PassStatus.FAIL,
     val extraExtreme: PassStatus = PassStatus.FAIL
-)
+) {
+    operator fun get(level: DifficultyLevel): PassStatus = when (level) {
+        DifficultyLevel.EASY -> easy
+        DifficultyLevel.MEDIUM -> medium
+        DifficultyLevel.HARD -> hard
+        DifficultyLevel.EXTREME -> extreme
+        DifficultyLevel.EXTRA_EXTREME -> extraExtreme
+    }
+}
 
 enum class PassStatus{
     DONDER_FULL_COMBO,

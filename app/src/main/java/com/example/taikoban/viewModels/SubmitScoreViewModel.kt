@@ -49,6 +49,16 @@ class SubmitScoreViewModel : ViewModel() {
 
     private var readJob: Job? = null
 
+    private var prefilled = false
+
+    /** Starts the form on [song], from its leaderboard. Only the first call counts, so it can't undo edits. */
+    fun prefill(song: Song, difficulty: DifficultyLevel?) {
+        if (prefilled) return
+        prefilled = true
+        selectSong(song)
+        if (difficulty != null && song.difficultyRating.ratingFor(difficulty) != null) selectDifficulty(difficulty)
+    }
+
     fun update(transform: (ScoreForm) -> ScoreForm) {
         form = transform(form)
     }
