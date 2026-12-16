@@ -22,7 +22,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.taikoban.objects.DifficultyLevel
+import com.example.taikoban.data.LocalDatabase
 import com.example.taikoban.data.PreferencesProfileStore
+import com.example.taikoban.data.RoomScoreStore
 import com.example.taikoban.screens.CustomiseAvatarScreen
 import com.example.taikoban.screens.ProfileScreen
 import com.example.taikoban.screens.SongListScreen
@@ -40,6 +42,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Before the first frame, so there's no flash of the default profile.
         scoreBoardViewModel.useProfileStore(PreferencesProfileStore(this))
+        scoreBoardViewModel.useScoreStore(RoomScoreStore(LocalDatabase.get(this).scores()))
         setContent {
             val navController = rememberNavController()
             // Scoped to the activity, so rotating doesn't throw away submitted scores.

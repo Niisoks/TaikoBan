@@ -2,9 +2,11 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("com.google.devtools.ksp")
 }
 
 var composeVersion = "1.5.4"
+val roomVersion = "2.5.2"
 
 android {
     namespace = "com.example.taikoban"
@@ -17,7 +19,8 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Puts every device test on the offline account, so tests never reach the backend.
+        testInstrumentationRunner = "com.example.taikoban.OfflineTestRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -52,6 +55,10 @@ android {
     composeOptions {
         kotlinCompilerExtensionVersion = "1.4.3"
     }
+    testOptions {
+        // Same for JVM tests (read by OfflineOnly).
+        unitTests.all { it.systemProperty("taikoban.offlineOnly", "true") }
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -59,6 +66,15 @@ android {
     }
 }
 
+// KSP's task doesn't take kotlinOptions, so set the target for every Kotlin task to match Java's.
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    kotlinOptions.jvmTarget = "1.8"
+}
+
+ksp {
+    // Committed, so later versions can migrate saved scores instead of wiping them.
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
 
 dependencies {
     implementation("com.quickbirdstudios:opencv:4.5.3.0")
@@ -71,7 +87,10 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
-    annotationProcessor("androidx.room:room-compiler:2.6.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.2")
+    implementation("androidx.room:room-runtime:$roomVersion")
+    implementation("androidx.room:room-ktx:$roomVersion")
+    ksp("androidx.room:room-compiler:$roomVersion")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:$composeVersion")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")

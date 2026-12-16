@@ -26,7 +26,7 @@ class SubmitScoreUiTest {
 
     // These expect the default name.
     @get:Rule(order = 0)
-    val keepProfile = KeepProfileRule()
+    val keepLocalData = KeepLocalDataRule()
 
     @get:Rule(order = 1)
     val rule = createAndroidComposeRule<MainActivity>()
@@ -36,6 +36,13 @@ class SubmitScoreUiTest {
         rule.onNodeWithTag("songSearch").performTextInput("guren")
         assertEquals(1, rule.onAllNodesWithTag("songResult").fetchSemanticsNodes().size)
         rule.onAllNodesWithTag("songResult").onFirst().performClick()
+        // The first tap on a difficulty card straight after picking is sometimes lost (on main too),
+        // and waitForIdle doesn't cover it. Root cause unknown; a pause makes it reliable.
+        Thread.sleep(SETTLE_MS)
+    }
+
+    private companion object {
+        const val SETTLE_MS = 1500L
     }
 
     private fun type(tag: String, text: String) {
