@@ -31,6 +31,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.taikoban.R
@@ -123,10 +125,38 @@ fun TaikoPodium(standings: List<Standing>, modifier: Modifier = Modifier) {
                 ) {
                     TaikoLabel(if (standing == null) "-" else place.toString(), fontSize = 24.sp, outline = 5.dp)
                     standing?.let {
-                        TaikoFitLabel(it.score.points.toString(), Modifier.fillMaxWidth(), fontSize = 17.sp, outline = 3.5.dp)
+                        TaikoPoints(it, fontSize = 17.sp, outline = 3.5.dp, markSize = 16.dp)
                     }
                 }
             }
+        }
+    }
+}
+
+/** A standing's points, with the "?" mark beside them if that play isn't verified. */
+@Composable
+fun TaikoPoints(
+    standing: Standing,
+    fontSize: TextUnit,
+    outline: Dp,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign = TextAlign.Center,
+    markSize: Dp = 22.dp,
+) {
+    Row(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TaikoFitLabel(
+            standing.score.points.toString(),
+            Modifier.weight(1f),
+            fontSize = fontSize,
+            outline = outline,
+            textAlign = textAlign,
+        )
+        if (!standing.best.verification.isVerified) {
+            TaikoUnverifiedMark(Modifier.testTag("unverified_${standing.user.uid}"), size = markSize)
         }
     }
 }
@@ -170,13 +200,7 @@ fun TaikoStandingRow(
             }
             Column(Modifier.weight(1f)) {
                 TaikoFitLabel(standing.user.name, Modifier.fillMaxWidth(), fontSize = 15.sp, textAlign = TextAlign.Start)
-                TaikoFitLabel(
-                    score.points.toString(),
-                    Modifier.fillMaxWidth(),
-                    fontSize = 25.sp,
-                    outline = 5.dp,
-                    textAlign = TextAlign.Start,
-                )
+                TaikoPoints(standing, fontSize = 25.sp, outline = 5.dp, textAlign = TextAlign.Start)
                 val combo = stringResource(R.string.comboShort, score.combo)
                 val summary = score.accuracy?.let { stringResource(R.string.accuracyValue, it) + "  " + combo } ?: combo
                 TaikoBody(summary, fontSize = 12.sp, color = TaikoColors.Muted)

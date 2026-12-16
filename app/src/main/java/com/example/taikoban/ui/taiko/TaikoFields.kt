@@ -40,13 +40,43 @@ import androidx.compose.ui.unit.sp
 /** How wide this font's digits are, in ems. */
 private const val DigitEms = 0.69f
 
-/** A framed pill for free text, like searching. */
+/**
+ * A framed pill for free text, like searching. With a [label] it's titled above, for forms.
+ * [needsCheck] tints it like the other fields filled from a photo.
+ */
 @Composable
 fun TaikoTextField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    label: String? = null,
+    needsCheck: Boolean = false,
+) {
+    if (label == null) {
+        TaikoTextPill(value, onValueChange, placeholder, modifier, needsCheck)
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier.padding(start = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TaikoBody(label, fontSize = 13.sp, color = TaikoColors.Muted)
+            if (needsCheck) TaikoCheckDot()
+        }
+        TaikoTextPill(value, onValueChange, placeholder, modifier, needsCheck)
+    }
+}
+
+@Composable
+private fun TaikoTextPill(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier,
+    needsCheck: Boolean,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -64,7 +94,7 @@ fun TaikoTextField(
                     .fillMaxWidth()
                     .taikoGlow(focused, TaikoShapes.Pill)
                     .clip(TaikoShapes.Pill)
-                    .background(TaikoColors.Skin)
+                    .background(if (needsCheck) TaikoColors.CheckStripeLight else TaikoColors.Skin)
                     .border(3.dp, TaikoColors.Ink, TaikoShapes.Pill)
                     .heightIn(min = 50.dp)
                     .padding(horizontal = 18.dp, vertical = 10.dp),

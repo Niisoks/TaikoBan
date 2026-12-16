@@ -4,9 +4,19 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.taikoban.objects.Difficulty
 import com.example.taikoban.objects.DifficultyLevel
+import com.example.taikoban.data.Account
+import com.example.taikoban.data.AuthRepository
+import com.example.taikoban.data.GoogleIdToken
+import com.example.taikoban.data.NoGoogleAccountException
+import com.example.taikoban.data.ProfileSync
+import com.example.taikoban.data.SignInCancelledException
 import com.example.taikoban.data.ProfileStore
+import com.example.taikoban.data.SavedScore
+import com.example.taikoban.data.ScoreStore
+import com.example.taikoban.data.SongStore
 import com.example.taikoban.objects.Genre
 import com.example.taikoban.objects.MAX_NAME_LENGTH
 import com.example.taikoban.objects.MochiLook
@@ -18,7 +28,24 @@ import com.example.taikoban.objects.Score
 import com.example.taikoban.objects.ScoreBoardEntry
 import com.example.taikoban.objects.ScoreBoardSong
 import com.example.taikoban.objects.Song
+import com.example.taikoban.objects.SongForm
+import com.example.taikoban.objects.toSong
 import com.example.taikoban.objects.User
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+/** How the last sign-in attempt went. */
+sealed class SignInStatus {
+    object Idle : SignInStatus()
+    object Working : SignInStatus()
+    object NoGoogleAccount : SignInStatus()
+    data class Failed(val message: String) : SignInStatus()
+}
 
 class LocalScoreBoardViewModel : ViewModel(){
 
@@ -44,14 +71,106 @@ class LocalScoreBoardViewModel : ViewModel(){
 
     private var profileStore: ProfileStore? = null
 
-    /** Placeholder owner for submitted scores until accounts exist, named and pictured by [profile]. */
+    private val accountState = mutableStateOf<Account>(Account.Offline)
+
+    /** [Account.Offline] until signed in with Google. Tests always stay offline (see [com.example.taikoban.data.OfflineOnly]). */
+    val account: Account get() = accountState.value
+
+    /** How the last sign-in attempt went, for the profile screen. */
+    var signInStatus by mutableStateOf<SignInStatus>(SignInStatus.Idle)
+        private set
+
+    private var auth: AuthRepository? = null
+    private var profileSync: ProfileSync? = null
+    private var authScope: CoroutineScope? = null
+    private var profilePush: Job? = null
+
+    /** Owner of submitted scores, named and pictured by [profile]. */
     val localUser: User
-        get() = profileState.value.let { User(LOCAL_UID, it.name.trim().ifEmpty { DEFAULT_NAME }, null, it.shownMochi) }
+        get() = profileState.value.let { User(account.uid, it.name.trim().ifEmpty { DEFAULT_NAME }, null, it.shownMochi) }
+
+    /** Everyone else's plays: placeholders until there's a backend. */
+    private val othersBoard: List<ScoreBoardSong> = generateTestScoreBoard()
+
+    /** Your scores: saved ones plus any still being saved. */
+    private val yourScores = LocalList<SavedScore>({ it.id }, ::showScores)
+    /** Songs players added on this device. */
+    private val addedSongs = LocalList<Song>({ it.uid }, ::showScores)
 
     init {
         // Generation is synchronous, so no coroutine needed (this also keeps the VM usable in JVM tests).
-        scoreBoard.value = generateTestScoreBoard()
-        filteredScoreBoard.value = scoreBoard.value
+        showScores()
+    }
+
+    /**
+     * Shows the scores saved in [store], and saves new ones to it. Only the first call counts.
+     * [scope] is only a parameter so JVM tests can run it without a main thread.
+     */
+    fun useScoreStore(store: ScoreStore, scope: CoroutineScope = viewModelScope) =
+        yourScores.attach(store.saved(), store::add, scope)
+
+    /** Same as [useScoreStore], for the songs players add. */
+    fun useSongStore(store: SongStore, scope: CoroutineScope = viewModelScope) =
+        addedSongs.attach(store.saved(), store::add, scope)
+
+    /**
+     * Follows [auth]'s account, and keeps the profile on the server while signed in. Only the first
+     * call counts. [scope] is only a parameter so JVM tests can run it without a main thread.
+     */
+    fun useAuth(auth: AuthRepository, profileSync: ProfileSync, scope: CoroutineScope = viewModelScope) {
+        if (this.auth != null) return
+        this.auth = auth
+        this.profileSync = profileSync
+        authScope = scope
+        scope.launch {
+            auth.account.collect { account ->
+                accountState.value = account
+                // Your scores are pictured as you, whose id just changed.
+                showScores()
+                // Also catches up on a profile change that couldn't be sent last time.
+                if (account.syncs) pushProfile(delayMs = 0)
+            }
+        }
+    }
+
+    /** Signs in with the ID token [pick] gets from Google. A cancelled picker isn't an error. */
+    fun signIn(pick: suspend () -> GoogleIdToken) {
+        val auth = auth ?: return
+        val scope = authScope ?: return
+        signInStatus = SignInStatus.Working
+        scope.launch {
+            signInStatus = try {
+                val token = pick()
+                auth.signInWithGoogle(token.idToken, token.nonce)
+                SignInStatus.Idle
+            } catch (e: SignInCancelledException) {
+                SignInStatus.Idle
+            } catch (e: NoGoogleAccountException) {
+                SignInStatus.NoGoogleAccount
+            } catch (e: Exception) {
+                SignInStatus.Failed(e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    fun signOut() {
+        val auth = auth ?: return
+        profilePush?.cancel()
+        authScope?.launch { auth.signOut() }
+    }
+
+    /**
+     * Sends the profile to the server, [delayMs] after the last change so typing a name doesn't send
+     * every letter. A failure is retried on the next change or the next launch.
+     */
+    private fun pushProfile(delayMs: Long = PROFILE_PUSH_DELAY_MS) {
+        val sync = profileSync ?: return
+        val scope = authScope ?: return
+        profilePush?.cancel()
+        profilePush = scope.launch {
+            if (delayMs > 0) delay(delayMs)
+            runCatching { sync.push(profileState.value) }
+        }
     }
 
     /** Starts from what's saved in [store], and saves changes to it. Only the first call counts. */
@@ -70,77 +189,92 @@ class LocalScoreBoardViewModel : ViewModel(){
     private fun changeProfile(profile: Profile) {
         applyProfile(profile)
         profileStore?.save(profile)
+        if (account.syncs) pushProfile()
     }
 
     private fun applyProfile(profile: Profile) {
         profileState.value = profile
-        val you = localUser
         // Entries keep a copy of their user, so scores already submitted need the new one.
-        scoreBoard.value = scoreBoard.value.map { board ->
-            if (board.scoreBoardEntries.none { it.user.uid == you.uid }) board
-            else board.copy(
-                scoreBoardEntries = board.scoreBoardEntries
-                    .map { if (it.user.uid == you.uid) it.copy(user = you) else it }
-                    .toMutableList()
-            )
+        showScores()
+    }
+
+    /**
+     * Rebuilds [scoreBoard] from everyone else's plays plus yours, pictured as [localUser]. Added songs
+     * go after the built-in ones in their genre.
+     */
+    private fun showScores() {
+        val you = localUser
+        val yours = yourScores.items.groupBy { it.songUid }
+        val added = addedSongs.items.map { ScoreBoardSong(it, mutableListOf()) }
+        scoreBoard.value = (othersBoard + added).sortedBy { it.song.genre }.map { board ->
+            val plays = yours[board.song.uid] ?: return@map board
+            board.copy(scoreBoardEntries = (board.scoreBoardEntries + plays.map { it.toEntry(you) }).toMutableList())
         }
         filteredScoreBoard.value = scoreBoard.value
     }
 
     private companion object {
-        const val LOCAL_UID = "local"
         const val DEFAULT_NAME = "You"
+        /** Added songs' ids start with this, so they can never clash with a built-in one. */
+        const val ADDED_PREFIX = "added-"
+        const val PROFILE_PUSH_DELAY_MS = 1500L
     }
 
-    /** Adds [score] for [localUser] to the song with [songUid]. Kept in memory only for now. */
+    /** Adds [score] for [localUser] to the song with [songUid]. Shows straight away, and saves if there's a store. */
     fun submitScore(songUid: String, score: Score, peripheral: PeripheralType) {
-        val entry = ScoreBoardEntry(score, localUser, peripheral, System.currentTimeMillis())
-        // Copy rather than mutate so Compose sees a new list and recomposes.
-        scoreBoard.value = scoreBoard.value.map {
-            if (it.song.uid == songUid) it.copy(scoreBoardEntries = (it.scoreBoardEntries + entry).toMutableList())
-            else it
-        }
-        filteredScoreBoard.value = scoreBoard.value
+        yourScores.add(SavedScore(UUID.randomUUID().toString(), songUid, score, peripheral, System.currentTimeMillis()))
+    }
+
+    /** Every song, built-in and added. */
+    val songs: List<Song> get() = scoreBoard.value.map { it.song }
+
+    /**
+     * Adds the song in [form] as unverified, if it has no problems. Returns it, or null if it couldn't
+     * be added. Shows straight away, and saves if there's a store.
+     */
+    fun addSong(form: SongForm): Song? {
+        val song = form.toSong(ADDED_PREFIX + UUID.randomUUID(), songs) ?: return null
+        addedSongs.add(song)
+        return song
     }
 
     fun generateTestScoreBoard(): List<ScoreBoardSong> {
+        // Saved scores point at these ids, so never change one.
         val songs = listOf(
-            Song("", "Rolling Star", "ローリンスター", Difficulty(2, 3, 4, 4, 5), "YUI", "", Genre.POP),
-            Song("", "Gurenge", "紅蓮華", Difficulty(1, 3, 4, 5, 5), "LiSA", "", Genre.ANIME),
-            Song("", "Senbonzakura", "千本桜", Difficulty(2, 3, 4, 4, 5), "Kurousa-P ft. Hatsune Miku", "", Genre.VOCALOID_MUSIC),
-            Song("", "Koi Dance", "恋ダンス", Difficulty(1, 2, 3, 4, 5), "Dream5", "", Genre.VARIETY),
-            Song("", "Canon in D", "カノン", Difficulty(1, 2, 3, 4, 4), "Johann Pachelbel", "", Genre.CLASSICAL),
-            Song("", "Snake Eater", "スネークイーター", Difficulty(3, 4, 4, 5, 5), "Cynthia Harrell", "Metal Gear Solid", Genre.GAME_MUSIC),
-            Song("", "Tales of the Abyss Medley", "テイルズオブジアビスメドレー", Difficulty(3, 4, 4, 5, 5), "Motoi Sakuraba", "Tales of the Abyss", Genre.GAME_MUSIC),
-            Song("", "Wai Wai World", "ワイワイワールド", Difficulty(2, 3, 4, 5, 5), "Unknown", "Wai Wai World", Genre.NAMCO_ORIGINAL),
-            Song("", "Butterfly", "バタフライ", Difficulty(1, 2, 3, 4, 5), "Koji Wada", "Digimon Adventure", Genre.ANIME),
-            Song("", "Tetris Theme", "テトリス", Difficulty(1, 2, 3, 4, 5), "Unknown", "Tetris", Genre.GAME_MUSIC),
-            Song("", "Carmen Prelude", "カルメン前奏曲", Difficulty(3, 5, 7, 8, 9), "Georges Bizet", "", Genre.CLASSICAL),
-            Song("", "Cruel Angel's Thesis", "残酷な天使のテーゼ", Difficulty(2, 4, 6, 8, 9), "Yoko Takahashi", "Neon Genesis Evangelion", Genre.ANIME),
-            Song("", "Doraemon Theme", "ドラえもんのうた", Difficulty(3, 5, 6, 7, 8), "Hiroshi Sekiguchi", "Doraemon", Genre.ANIME),
-            Song("", "Dragon Ball Z Opening", "ドラゴンボールZ オープニング", Difficulty(3, 5, 6, 8, 9), "Hironobu Kageyama", "Dragon Ball Z", Genre.ANIME),
-            Song("", "El Condor Pasa", "エル・コンドル・パサ", Difficulty(3, 4, 6, 7, 8), "Daniel Alomía Robles", "", Genre.VARIETY),
-            Song("", "Gimme Chocolate!!", "ギミチョコ！！", Difficulty(2, 4, 6, 8, 9), "BABYMETAL", "", Genre.VARIETY),
-            Song("", "Go Go Mario", "ゴーゴーマリオ", Difficulty(3, 5, 7, 8, 9), "Koji Kondo", "Super Mario", Genre.GAME_MUSIC),
-            Song("", "God Knows", "ゴッド・ノウズ", Difficulty(3, 5, 6, 8, 9), "Aya Hirano", "The Melancholy of Haruhi Suzumiya", Genre.ANIME),
-            Song("", "Hatsune Miku no Shoushitsu", "初音ミクの消失", Difficulty(4, 6, 7, 9, 10), "cosMo", "", Genre.VOCALOID_MUSIC),
-            Song("", "Himawari no Yakusoku", "ひまわりの約束", Difficulty(2, 4, 6, 7, 8), "Motohiro Hata", "Stand by Me Doraemon", Genre.ANIME),
-            Song("", "Hyadain no Kakakata☆Kataomoi-C", "ヒャダインのカカカタ☆カタオモイ-C", Difficulty(3, 5, 6, 7, 8), "Kenichi Maeyamada", "", Genre.VARIETY),
-            Song("", "Jupiter", "ジュピター", Difficulty(4, 6, 7, 8, 9), "Gustav Holst", "", Genre.CLASSICAL),
-            Song("", "Kimi no Shiranai Monogatari", "君の知らない物語", Difficulty(3, 5, 6, 7, 8), "Supercell", "Bakemonogatari", Genre.ANIME),
-            Song("", "Marisa Stole the Precious Thing", "マリサ・スティール・ザ・プレシャス・シング", Difficulty(3, 5, 6, 8, 9), "IOSYS", "", Genre.VARIETY),
-            Song("", "Melancholic", "メランコリック", Difficulty(4, 6, 7, 8, 9), "Junky", "", Genre.VOCALOID_MUSIC),
-            Song("", "Miku Miku ni Shite Ageru♪", "ミクミクにしてあげる♪", Difficulty(3, 5, 6, 7, 8), "ika", "", Genre.VOCALOID_MUSIC),
-            Song("", "Ren'ai Circulation", "恋愛サーキュレーション", Difficulty(2, 4, 6, 7, 8), "Kana Hanazawa", "Bakemonogatari", Genre.ANIME),
-            Song("", "Snow Halation", "スノーハルシネーション", Difficulty(3, 5, 6, 8, 9), "μ's", "Love Live!", Genre.ANIME),
-            Song("", "Sousei no Aquarion", "創聖のアクエリオン", Difficulty(3, 5, 6, 8, 9), "AKINO", "Genesis of Aquarion", Genre.ANIME),
-            Song("", "Yuzurenai Negai", "ゆずれない願い", Difficulty(3, 5, 6, 7, 8), "Naomi Tamura", "Magic Knight Rayearth", Genre.ANIME)
+            Song("rolling-star", "Rolling Star", "ローリンスター", Difficulty(2, 3, 4, 4, 5), "YUI", "", Genre.POP),
+            Song("gurenge", "Gurenge", "紅蓮華", Difficulty(1, 3, 4, 5, 5), "LiSA", "", Genre.ANIME),
+            Song("senbonzakura", "Senbonzakura", "千本桜", Difficulty(2, 3, 4, 4, 5), "Kurousa-P ft. Hatsune Miku", "", Genre.VOCALOID_MUSIC),
+            Song("koi-dance", "Koi Dance", "恋ダンス", Difficulty(1, 2, 3, 4, 5), "Dream5", "", Genre.VARIETY),
+            Song("canon-in-d", "Canon in D", "カノン", Difficulty(1, 2, 3, 4, 4), "Johann Pachelbel", "", Genre.CLASSICAL),
+            Song("snake-eater", "Snake Eater", "スネークイーター", Difficulty(3, 4, 4, 5, 5), "Cynthia Harrell", "Metal Gear Solid", Genre.GAME_MUSIC),
+            Song("tales-of-the-abyss-medley", "Tales of the Abyss Medley", "テイルズオブジアビスメドレー", Difficulty(3, 4, 4, 5, 5), "Motoi Sakuraba", "Tales of the Abyss", Genre.GAME_MUSIC),
+            Song("wai-wai-world", "Wai Wai World", "ワイワイワールド", Difficulty(2, 3, 4, 5, 5), "Unknown", "Wai Wai World", Genre.NAMCO_ORIGINAL),
+            Song("butterfly", "Butterfly", "バタフライ", Difficulty(1, 2, 3, 4, 5), "Koji Wada", "Digimon Adventure", Genre.ANIME),
+            Song("tetris-theme", "Tetris Theme", "テトリス", Difficulty(1, 2, 3, 4, 5), "Unknown", "Tetris", Genre.GAME_MUSIC),
+            Song("carmen-prelude", "Carmen Prelude", "カルメン前奏曲", Difficulty(3, 5, 7, 8, 9), "Georges Bizet", "", Genre.CLASSICAL),
+            Song("cruel-angel-s-thesis", "Cruel Angel's Thesis", "残酷な天使のテーゼ", Difficulty(2, 4, 6, 8, 9), "Yoko Takahashi", "Neon Genesis Evangelion", Genre.ANIME),
+            Song("doraemon-theme", "Doraemon Theme", "ドラえもんのうた", Difficulty(3, 5, 6, 7, 8), "Hiroshi Sekiguchi", "Doraemon", Genre.ANIME),
+            Song("dragon-ball-z-opening", "Dragon Ball Z Opening", "ドラゴンボールZ オープニング", Difficulty(3, 5, 6, 8, 9), "Hironobu Kageyama", "Dragon Ball Z", Genre.ANIME),
+            Song("el-condor-pasa", "El Condor Pasa", "エル・コンドル・パサ", Difficulty(3, 4, 6, 7, 8), "Daniel Alomía Robles", "", Genre.VARIETY),
+            Song("gimme-chocolate", "Gimme Chocolate!!", "ギミチョコ！！", Difficulty(2, 4, 6, 8, 9), "BABYMETAL", "", Genre.VARIETY),
+            Song("go-go-mario", "Go Go Mario", "ゴーゴーマリオ", Difficulty(3, 5, 7, 8, 9), "Koji Kondo", "Super Mario", Genre.GAME_MUSIC),
+            Song("god-knows", "God Knows", "ゴッド・ノウズ", Difficulty(3, 5, 6, 8, 9), "Aya Hirano", "The Melancholy of Haruhi Suzumiya", Genre.ANIME),
+            Song("hatsune-miku-no-shoushitsu", "Hatsune Miku no Shoushitsu", "初音ミクの消失", Difficulty(4, 6, 7, 9, 10), "cosMo", "", Genre.VOCALOID_MUSIC),
+            Song("himawari-no-yakusoku", "Himawari no Yakusoku", "ひまわりの約束", Difficulty(2, 4, 6, 7, 8), "Motohiro Hata", "Stand by Me Doraemon", Genre.ANIME),
+            Song("hyadain-no-kakakatakataomoi-c", "Hyadain no Kakakata☆Kataomoi-C", "ヒャダインのカカカタ☆カタオモイ-C", Difficulty(3, 5, 6, 7, 8), "Kenichi Maeyamada", "", Genre.VARIETY),
+            Song("jupiter", "Jupiter", "ジュピター", Difficulty(4, 6, 7, 8, 9), "Gustav Holst", "", Genre.CLASSICAL),
+            Song("kimi-no-shiranai-monogatari", "Kimi no Shiranai Monogatari", "君の知らない物語", Difficulty(3, 5, 6, 7, 8), "Supercell", "Bakemonogatari", Genre.ANIME),
+            Song("marisa-stole-the-precious-thing", "Marisa Stole the Precious Thing", "マリサ・スティール・ザ・プレシャス・シング", Difficulty(3, 5, 6, 8, 9), "IOSYS", "", Genre.VARIETY),
+            Song("melancholic", "Melancholic", "メランコリック", Difficulty(4, 6, 7, 8, 9), "Junky", "", Genre.VOCALOID_MUSIC),
+            Song("miku-miku-ni-shite-ageru", "Miku Miku ni Shite Ageru♪", "ミクミクにしてあげる♪", Difficulty(3, 5, 6, 7, 8), "ika", "", Genre.VOCALOID_MUSIC),
+            Song("ren-ai-circulation", "Ren'ai Circulation", "恋愛サーキュレーション", Difficulty(2, 4, 6, 7, 8), "Kana Hanazawa", "Bakemonogatari", Genre.ANIME),
+            Song("snow-halation", "Snow Halation", "スノーハルシネーション", Difficulty(3, 5, 6, 8, 9), "μ's", "Love Live!", Genre.ANIME),
+            Song("sousei-no-aquarion", "Sousei no Aquarion", "創聖のアクエリオン", Difficulty(3, 5, 6, 8, 9), "AKINO", "Genesis of Aquarion", Genre.ANIME),
+            Song("yuzurenai-negai", "Yuzurenai Negai", "ゆずれない願い", Difficulty(3, 5, 6, 7, 8), "Naomi Tamura", "Magic Knight Rayearth", Genre.ANIME)
         )
 
         val testScores = TestScores()
         return songs
-            // Fixed ids, so a leaderboard that's open still finds its song after the process restarts.
-            .mapIndexed { i, song -> song.copy(uid = "song$i") }
             .map { ScoreBoardSong(it, testScores.playsFor(it).toMutableList()) }
             .sortedBy { it.song.genre }
     }

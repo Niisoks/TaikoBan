@@ -43,9 +43,7 @@ class ScreenReader private constructor(
         titles: List<String>,
         font: android.graphics.Typeface,
     ): ScreenInfo {
-        val white = panel.submat(config.getJSONArray("white").rect())
-            .channelPercentiles(config.getDouble("whitePercentile"))
-            .map { max(1.0, it) }.toDoubleArray()
+        val white = whiteOf(panel)
         val gauge = readGauge(photo, homography, white)
         val delta = readDelta(panel)
         val points = numbers[OcrField.POINTS]
@@ -58,6 +56,14 @@ class ScreenReader private constructor(
             title = titleMatcher.read(photo, homography, panel, white, titles, font),
         )
     }
+
+    /** The title as black letters on white (grey), for reading a title that isn't in the list yet. */
+    fun titleImage(photo: Mat, homography: Mat, panel: Mat): Mat? =
+        titleMatcher.titleImage(photo, homography, panel, whiteOf(panel))
+
+    private fun whiteOf(panel: Mat): DoubleArray = panel.submat(config.getJSONArray("white").rect())
+        .channelPercentiles(config.getDouble("whitePercentile"))
+        .map { max(1.0, it) }.toDoubleArray()
 
     /** False if the crown can't go with the Ok/Bad counts that were read. */
     private fun PassStatus.agreesWith(ok: Int?, bad: Int?): Boolean = when (this) {

@@ -25,7 +25,10 @@ import org.junit.Test
 
 class LeaderboardUiTest {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val keepLocalData = KeepLocalDataRule()
+
+    @get:Rule(order = 1)
     val rule = createAndroidComposeRule<MainActivity>()
 
     private fun openGurenge() {

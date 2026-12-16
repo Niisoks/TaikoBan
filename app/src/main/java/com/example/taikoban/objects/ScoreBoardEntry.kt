@@ -22,8 +22,21 @@ data class ScoreBoardEntry(
     val user: User,
     val type: PeripheralType = PeripheralType.UNKNOWN,
     /** Epoch milliseconds. */
-    val submittedAt: Long? = null
+    val submittedAt: Long? = null,
+    val verification: Verification = Verification.VERIFIED,
 )
+
+/**
+ * Whether an admin has checked a score or song. Scores without a photo stay [UNVERIFIED]; with one
+ * they're [PENDING] until reviewed. Saved by name, so don't rename these.
+ */
+enum class Verification {
+    UNVERIFIED,
+    PENDING,
+    VERIFIED;
+
+    val isVerified: Boolean get() = this == VERIFIED
+}
 
 data class Song(
     val uid: String,
@@ -32,7 +45,9 @@ data class Song(
     val difficultyRating: Difficulty,
     val artist: String,
     val fromSeries: String,
-    val genre: Genre
+    val genre: Genre,
+    /** The built-in songs are verified; ones players add aren't until an admin checks them. */
+    val verification: Verification = Verification.VERIFIED,
 )
 
 enum class PeripheralType {

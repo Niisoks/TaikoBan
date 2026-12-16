@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -60,6 +61,27 @@ fun TaikoCheckDot(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         TaikoBody("!", fontSize = 11.sp)
+    }
+}
+
+/**
+ * A "?" disc for anything an admin hasn't verified yet (a score or a song). TalkBack reads it as
+ * "Unverified".
+ */
+@Composable
+fun TaikoUnverifiedMark(modifier: Modifier = Modifier, size: Dp = 22.dp) {
+    val description = stringResource(R.string.unverified)
+    Box(
+        modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(TaikoColors.Stripe)
+            .border(2.dp, TaikoColors.Ink, CircleShape)
+            .clearAndSetSemantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        // Sized off the disc, so it always fits whatever the system text size.
+        TaikoLabel("?", fontSize = with(LocalDensity.current) { (size * 0.62f).toSp() }, outline = 2.5.dp)
     }
 }
 

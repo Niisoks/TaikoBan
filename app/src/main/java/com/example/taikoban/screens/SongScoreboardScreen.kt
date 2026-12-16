@@ -57,6 +57,7 @@ import com.example.taikoban.ui.taiko.TaikoHeader
 import com.example.taikoban.ui.taiko.TaikoLabel
 import com.example.taikoban.ui.taiko.TaikoPanel
 import com.example.taikoban.ui.taiko.TaikoPodium
+import com.example.taikoban.ui.taiko.TaikoPoints
 import com.example.taikoban.ui.taiko.TaikoPosition
 import com.example.taikoban.ui.taiko.TaikoRankBadge
 import com.example.taikoban.ui.taiko.TaikoSongInfo
@@ -244,7 +245,7 @@ private fun YourBestPanel(board: Leaderboard, you: User, onSubmit: () -> Unit) {
             ) {
                 TaikoPosition(standing.position, size = 56.dp)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    TaikoFitLabel(standing.score.points.toString(), Modifier.fillMaxWidth(), fontSize = 32.sp, outline = 5.dp)
+                    TaikoPoints(standing, fontSize = 32.sp, outline = 5.dp, markSize = 26.dp)
                     TaikoBody(stringResource(R.string.outOfPlayers, standing.position, board.players), fontSize = 12.sp)
                 }
                 TaikoCrownIcon(standing.score.passStatus, 40.dp)
