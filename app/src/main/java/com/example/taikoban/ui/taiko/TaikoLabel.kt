@@ -62,7 +62,7 @@ fun TaikoBody(
     color: Color = TaikoColors.Ink,
     textAlign: TextAlign = TextAlign.Start,
 ) {
-    Box(modifier) {
+    Box(modifier, contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.TopStart) {
         TaikoText(text, color = color, fontSize = fontSize, textAlign = textAlign, style = TextStyle.Default)
     }
 }

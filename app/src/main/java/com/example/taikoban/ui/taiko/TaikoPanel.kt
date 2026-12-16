@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -47,17 +48,7 @@ fun TaikoPanel(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier
-                    .clip(TaikoShapes.Tab)
-                    .background(TaikoColors.Ink)
-                    .padding(start = 4.dp, top = 4.dp, end = 4.dp)
-                    .clip(TaikoShapes.Tab)
-                    .background(Brush.verticalGradient(listOf(color.lighter(0.3f), color)))
-                    .padding(start = 14.dp, end = 22.dp, top = 4.dp, bottom = 3.dp)
-            ) {
-                TaikoLabel(title, fontSize = 20.sp, outline = 5.dp)
-            }
+            PanelTab(title, color)
             if (needsCheck) TaikoCheckTag(Modifier.padding(end = 4.dp))
         }
         Column(
@@ -70,6 +61,35 @@ fun TaikoPanel(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             content = content,
         )
+    }
+}
+
+/** A panel's tab by itself, to title content that can't live inside a panel, like a lazy list's rows. */
+@Composable
+fun TaikoTab(title: String, color: Color, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        PanelTab(title, color)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .background(TaikoColors.Ink)
+        )
+    }
+}
+
+@Composable
+private fun PanelTab(title: String, color: Color) {
+    Box(
+        Modifier
+            .clip(TaikoShapes.Tab)
+            .background(TaikoColors.Ink)
+            .padding(start = 4.dp, top = 4.dp, end = 4.dp)
+            .clip(TaikoShapes.Tab)
+            .background(Brush.verticalGradient(listOf(color.lighter(0.3f), color)))
+            .padding(start = 14.dp, end = 22.dp, top = 4.dp, bottom = 3.dp)
+    ) {
+        TaikoLabel(title, fontSize = 20.sp, outline = 5.dp)
     }
 }
 

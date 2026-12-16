@@ -22,9 +22,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.taikoban.R
@@ -141,7 +143,7 @@ fun TaikoGauge(percent: Int, modifier: Modifier = Modifier) {
 
 /** A score rank as a tilted stamp: its kanji in the rank's colour. */
 @Composable
-fun TaikoRankBadge(rank: ScoreRank, modifier: Modifier = Modifier) {
+fun TaikoRankBadge(rank: ScoreRank, modifier: Modifier = Modifier, size: Dp = 52.dp) {
     val (kanji, color) = when (rank) {
         ScoreRank.IKI_WHITE -> "粋" to Color.White
         ScoreRank.IKI_BRONZE -> "粋" to Color(0xFFE08A55)
@@ -154,14 +156,16 @@ fun TaikoRankBadge(rank: ScoreRank, modifier: Modifier = Modifier) {
     Box(
         modifier
             .rotate(-8f)
-            .size(52.dp)
+            .size(size)
             .taikoFrame(color.darker(0.45f), TaikoShapes.Control)
             .padding(5.dp)
             .border(2.dp, color, TaikoShapes.Inset)
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
-        TaikoLabel(kanji, color = color, fontSize = 24.sp)
+        // Sized off the stamp rather than the system text size, so the kanji always fits inside it.
+        val kanjiSize = with(LocalDensity.current) { (size * 0.46f).toSp() }
+        TaikoLabel(kanji, color = color, fontSize = kanjiSize, outline = if (size < 48.dp) 3.dp else 4.dp)
     }
 }
 

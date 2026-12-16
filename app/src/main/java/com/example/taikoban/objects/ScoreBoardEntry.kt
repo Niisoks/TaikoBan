@@ -18,7 +18,9 @@ data class User(
 data class ScoreBoardEntry(
     val score: Score,
     val user: User,
-    val type: PeripheralType = PeripheralType.UNKNOWN
+    val type: PeripheralType = PeripheralType.UNKNOWN,
+    /** Epoch milliseconds. */
+    val submittedAt: Long? = null
 )
 
 data class Song(

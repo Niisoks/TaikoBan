@@ -86,6 +86,9 @@ fun SongListScreen(navController: NavController, viewModel: LocalScoreBoardViewM
                 key = { it.song.uid }
             ) { it ->
                 TaikoCard(scoreBoardSong = it,
+                    onOpen = { difficulty ->
+                        navController.navigate(NavLocation.scoreBoard(it.song.uid, difficulty)) { launchSingleTop = true }
+                    },
                     modifier = viewModel.cardWidth.value?.let{ Modifier.width(it)} ?: Modifier.onGloballyPositioned { card ->
                         with (localDensity) {
                             viewModel.cardWidth.value = card.size.width.toDp()
@@ -113,7 +116,7 @@ fun SongListScreen(navController: NavController, viewModel: LocalScoreBoardViewM
         )
 
         FloatingActionButton(
-            onClick = { navController.navigate(NavLocation.SUBMIT_SCORE.route) },
+            onClick = { navController.navigate(NavLocation.submitScore()) { launchSingleTop = true } },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(24.dp)

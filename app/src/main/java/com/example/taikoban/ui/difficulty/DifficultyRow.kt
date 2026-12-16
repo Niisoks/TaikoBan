@@ -23,7 +23,8 @@ fun DifficultyCardRow(
     modifier: Modifier = Modifier,
     difficulty: Difficulty = Difficulty(2, 4,  8, 9, 100),
     songDifficultyStatus: SongDifficultyStatus = SongDifficultyStatus(PassStatus.DONDER_FULL_COMBO, PassStatus.FULL_COMBO, PassStatus.PASS, PassStatus.DONDER_FULL_COMBO, PassStatus.FULL_COMBO),
-    displayAll: Boolean = false
+    displayAll: Boolean = false,
+    onSelect: (DifficultyLevel) -> Unit = {}
 ){
     val scrollState = rememberScrollState()
     LaunchedEffect(Unit) { scrollState.scrollTo(Int.MAX_VALUE) } // Surely a better way to start scroll at end... right?
@@ -35,6 +36,7 @@ fun DifficultyCardRow(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     difficulty = it,
                     difficultyLevel = DifficultyLevel.EASY,
+                    onClick = { onSelect(DifficultyLevel.EASY) },
                     passStatus = songDifficultyStatus.easy
                 )
             }
@@ -43,6 +45,7 @@ fun DifficultyCardRow(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     difficulty = it,
                     difficultyLevel = DifficultyLevel.MEDIUM,
+                    onClick = { onSelect(DifficultyLevel.MEDIUM) },
                     passStatus = songDifficultyStatus.medium
                 )
             }
@@ -53,6 +56,7 @@ fun DifficultyCardRow(
                     modifier = Modifier.padding(horizontal = 8.dp),
                     difficulty = it,
                     difficultyLevel = DifficultyLevel.HARD,
+                    onClick = { onSelect(DifficultyLevel.HARD) },
                     passStatus = songDifficultyStatus.hard
                 )
             }
@@ -62,6 +66,7 @@ fun DifficultyCardRow(
                 modifier = Modifier.padding(horizontal = 8.dp),
                 difficulty = it,
                 difficultyLevel = DifficultyLevel.EXTREME,
+                onClick = { onSelect(DifficultyLevel.EXTREME) },
                 passStatus = songDifficultyStatus.extreme
             )
         }
@@ -70,6 +75,7 @@ fun DifficultyCardRow(
                 modifier = Modifier.padding(horizontal = 8.dp),
                 difficulty = it,
                 difficultyLevel = DifficultyLevel.EXTRA_EXTREME,
+                onClick = { onSelect(DifficultyLevel.EXTRA_EXTREME) },
                 passStatus = songDifficultyStatus.extraExtreme
             )
         }

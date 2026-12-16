@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -63,7 +64,7 @@ class SubmitScoreUiTest {
     }
 
     @Test
-    fun submittedScoreShowsOnSongList() {
+    fun submittedScoreShowsOnLeaderboard() {
         openFormAndPickGurenge()
         rule.onNodeWithTag("difficulty_EXTREME").performScrollTo().performClick()
         rule.onNodeWithTag("crown_FULL_COMBO").performScrollTo().performClick()
@@ -77,11 +78,12 @@ class SubmitScoreUiTest {
 
         rule.onNodeWithTag("submitButton").performScrollTo().assertIsEnabled().performClick()
 
-        // Back on the song list: open Gurenge's card and find the new entry.
+        // Back on the song list: open Gurenge's leaderboard and find the new entry.
         rule.onNodeWithTag("songList").performScrollToNode(hasText("Gurenge"))
         rule.onAllNodesWithText("Gurenge").onFirst().performClick()
-        rule.onNodeWithTag("scoreEntries", useUnmergedTree = true).performScrollToNode(hasText("987654"))
-        rule.onAllNodesWithText("987654", useUnmergedTree = true).onFirst().assertIsDisplayed()
+        rule.onNodeWithTag("leaderboard").performScrollToNode(hasTestTag("standing_local"))
+        rule.onNodeWithTag("standing_local").assertIsDisplayed()
+        rule.onAllNodesWithText("987654", useUnmergedTree = true).onFirst().assertExists()
         rule.onAllNodesWithText("You", useUnmergedTree = true).onFirst().assertExists()
     }
 }
