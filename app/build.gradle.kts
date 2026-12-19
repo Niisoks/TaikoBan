@@ -15,11 +15,17 @@ val roomVersion = "2.5.2"
 val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
+fun localSetting(name: String): String = (localProperties.getProperty(name) ?: System.getenv(name) ?: "").trim()
 fun supabaseSetting(name: String): String {
-    val value = (localProperties.getProperty(name) ?: System.getenv(name) ?: "").trim()
+    val value = localSetting(name)
     check(!value.startsWith("sb_secret_")) { "$name holds a secret key. Only the publishable key may go in the app." }
     return value
 }
+
+// Release signing: the keystore and its passwords live in local.properties (or the environment), never in git.
+// Without all four, release builds are signed with the debug key, which is fine for trying one but not for Play.
+val releaseSigningKeys = listOf("RELEASE_STORE_FILE", "RELEASE_STORE_PASSWORD", "RELEASE_KEY_ALIAS", "RELEASE_KEY_PASSWORD")
+val releaseSigningReady = releaseSigningKeys.all { localSetting(it).isNotEmpty() }
 
 android {
     namespace = "com.example.taikoban"
@@ -53,6 +59,17 @@ android {
         }
     }
 
+    signingConfigs {
+        if (releaseSigningReady) {
+            create("release") {
+                storeFile = file(localSetting("RELEASE_STORE_FILE"))
+                storePassword = localSetting("RELEASE_STORE_PASSWORD")
+                keyAlias = localSetting("RELEASE_KEY_ALIAS")
+                keyPassword = localSetting("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -60,7 +77,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (releaseSigningReady) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn("Release signing keys aren't set (see RELEASE_* in local.properties): signing with the debug key.")
+                signingConfigs.getByName("debug")
+            }
         }
     }
     compileOptions {
