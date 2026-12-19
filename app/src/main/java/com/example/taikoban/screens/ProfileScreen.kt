@@ -52,6 +52,7 @@ import com.example.taikoban.ui.NavLocation
 import com.example.taikoban.ui.taiko.TaikoBody
 import com.example.taikoban.ui.taiko.TaikoBubble
 import com.example.taikoban.ui.taiko.TaikoButton
+import com.example.taikoban.ui.taiko.TaikoChip
 import com.example.taikoban.ui.taiko.TaikoColors
 import com.example.taikoban.ui.taiko.TaikoCrownIcon
 import com.example.taikoban.ui.taiko.TaikoFitLabel
@@ -152,6 +153,7 @@ fun ProfileScreen(navController: NavController, viewModel: LocalScoreBoardViewMo
                         .testTag("customise"),
                 )
                 PlayerPanel(profile, stats, onRename = viewModel::setName)
+                GamesPanel(viewModel)
                 AccountPanel(viewModel)
                 PendingPanel(viewModel)
                 if (viewModel.isAdmin) {
@@ -328,6 +330,69 @@ private fun PendingPanel(viewModel: LocalScoreBoardViewModel) {
                     .testTag("withdrawError"),
                 textAlign = TextAlign.Center,
             )
+        }
+    }
+}
+
+/**
+ * The Taiko games the player owns, which the song list is limited to by default. Hidden until the song
+ * catalogue (which knows the games) has loaded. The list is long, so it starts folded away.
+ */
+@Composable
+private fun GamesPanel(viewModel: LocalScoreBoardViewModel) {
+    val games = viewModel.games
+    if (games.isEmpty()) return
+    val owned = viewModel.profile.value.ownedGames
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    TaikoPanel(stringResource(R.string.myGames), TaikoColors.Teal, modifier = Modifier.testTag("gamesPanel")) {
+        TaikoBody(stringResource(R.string.myGamesExplainer), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        TaikoBody(
+            stringResource(R.string.myGamesCount, owned.size, games.size),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("gamesCount"),
+            textAlign = TextAlign.Center,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TaikoButton(
+                stringResource(R.string.selectAllGames),
+                onClick = { viewModel.setAllGamesOwned(true) },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("gamesAll"),
+            )
+            TaikoButton(
+                stringResource(R.string.clearGames),
+                onClick = { viewModel.setAllGamesOwned(false) },
+                color = TaikoColors.Ka,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("gamesNone"),
+            )
+        }
+        TaikoButton(
+            stringResource(if (expanded) R.string.hideGames else R.string.showGames),
+            onClick = { expanded = !expanded },
+            color = TaikoColors.Amber,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("gamesToggle"),
+        )
+        if (expanded) {
+            // Newest first: those are the ones most people own.
+            games.asReversed().forEach { game ->
+                TaikoChip(
+                    text = game.name,
+                    selected = game.id in owned,
+                    onClick = { viewModel.setGameOwned(game.id, game.id !in owned) },
+                    color = TaikoColors.Teal,
+                    maxLines = 3,
+                    role = Role.Checkbox,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("game_${game.id}"),
+                )
+            }
         }
     }
 }

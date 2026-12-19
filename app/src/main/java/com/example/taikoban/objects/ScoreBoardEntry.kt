@@ -13,7 +13,7 @@ data class User(
     val uid: String,
     val name: String,
     val profileIcon: Int?,
-    /** The mochi they go by, if they picked one over Don-chan. */
+    /** The mochi they go by, if they picked one over the drum. */
     val mochi: MochiLook? = null,
 )
 
@@ -63,18 +63,7 @@ enum class PeripheralType {
     DRUM,
     TOUCH_SCREEN,
     CONTROLLER_KEYBOARD,
-    UNKNOWN;
-
-    companion object{
-        fun PeripheralType.getIcon(): Int{
-            return when(this){
-                DRUM -> R.drawable.donchan
-                TOUCH_SCREEN -> R.drawable.donchan
-                CONTROLLER_KEYBOARD -> R.drawable.donchan
-                UNKNOWN -> R.drawable.donchan
-            }
-        }
-    }
+    UNKNOWN
 }
 
 enum class Genre {

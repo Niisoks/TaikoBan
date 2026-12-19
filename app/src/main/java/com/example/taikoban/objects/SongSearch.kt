@@ -13,4 +13,13 @@ fun List<ScoreBoardSong>.matching(query: String): List<ScoreBoardSong> {
     }
 }
 
+/**
+ * Only the songs from [owned] games. Nothing owned means no filter at all, and a song with no games on record
+ * (one a player added, say) always stays.
+ */
+fun List<ScoreBoardSong>.inGames(owned: Set<String>): List<ScoreBoardSong> {
+    if (owned.isEmpty()) return this
+    return filter { board -> board.song.games.isEmpty() || board.song.games.any { it in owned } }
+}
+
 private fun String.squashed() = lowercase().filterNot { it.isWhitespace() }

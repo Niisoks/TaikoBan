@@ -22,7 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -167,6 +169,8 @@ fun SongListScreen(navController: NavController, viewModel: LocalScoreBoardViewM
     }
     val snapBehavior = rememberSnapFlingBehavior(snapProvider)
     val coroutine = rememberCoroutineScope()
+    // Opening the list limits it to the games you own again, even if you switched that off last time.
+    LaunchedEffect(Unit) { viewModel.resetGameFilter() }
     // Back closes the search first, and only then leaves the page.
     BackHandler(enabled = viewModel.searchOpen) { viewModel.closeSearch() }
     var tabsRevealed by remember { mutableStateOf(false) }
@@ -239,7 +243,7 @@ fun SongListScreen(navController: NavController, viewModel: LocalScoreBoardViewM
                 horizontalAlignment = Alignment.CenterHorizontally,
                 flingBehavior = snapBehavior
             ) {
-                if (rows.isEmpty() && searching) {
+                if (rows.isEmpty()) {
                     item(key = "noMatch") {
                         TaikoBubble(Modifier.testTag("noSongsMatch")) {
                             TaikoBody(stringResource(R.string.noSongsMatch), textAlign = TextAlign.Center)
@@ -293,6 +297,20 @@ fun SongListScreen(navController: NavController, viewModel: LocalScoreBoardViewM
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // Only once games are picked: until then there's nothing to limit the list to.
+                if (!searching && viewModel.profile.value.ownedGames.isNotEmpty()) {
+                    val state = stringResource(if (viewModel.onlyMyGames) R.string.gameFilterOn else R.string.gameFilterOff)
+                    TaikoDrumButton(
+                        icon = Icons.Default.Check,
+                        description = stringResource(R.string.onlyMyGames),
+                        onClick = { viewModel.limitToMyGames(!viewModel.onlyMyGames) },
+                        shell = if (viewModel.onlyMyGames) TaikoColors.Green else TaikoColors.Disabled,
+                        size = 56.dp,
+                        modifier = Modifier
+                            .semantics { stateDescription = state }
+                            .testTag("gameFilterButton"),
+                    )
+                }
                 if (!searching) {
                     TaikoDrumButton(
                         icon = Icons.Default.Search,

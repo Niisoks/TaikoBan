@@ -9,7 +9,7 @@ import com.example.taikoban.objects.ProfileAvatar
 
 @StringRes
 fun ProfileAvatar.label(): Int = when (this) {
-    ProfileAvatar.DON_CHAN -> R.string.donChan
+    ProfileAvatar.DRUM -> R.string.drumAvatar
     ProfileAvatar.MOCHI -> R.string.mochi
 }
 

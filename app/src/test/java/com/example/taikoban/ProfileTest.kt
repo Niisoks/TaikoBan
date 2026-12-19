@@ -91,7 +91,7 @@ class ProfileTest {
     @Test
     fun unknownSavedValuesFallBackToTheDefault() {
         val profile = profileFrom { "SOMETHING_NEWER" }
-        assertEquals(ProfileAvatar.DON_CHAN, profile.avatar)
+        assertEquals(ProfileAvatar.DRUM, profile.avatar)
         assertEquals(MochiLook(), profile.mochi)
     }
 
@@ -103,7 +103,7 @@ class ProfileTest {
         assertNull(vm.localUser.mochi)
         vm.setAvatar(ProfileAvatar.MOCHI)
         assertEquals(look, vm.localUser.mochi)
-        vm.setAvatar(ProfileAvatar.DON_CHAN)
+        vm.setAvatar(ProfileAvatar.DRUM)
         assertNull(vm.localUser.mochi)
         assertEquals(look, vm.profile.value.mochi)
     }

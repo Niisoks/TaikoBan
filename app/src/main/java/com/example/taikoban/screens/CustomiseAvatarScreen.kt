@@ -114,7 +114,7 @@ fun CustomiseAvatarScreen(navController: NavController, viewModel: LocalScoreBoa
 private fun AvatarPreview(profile: Profile, size: Dp, modifier: Modifier) {
     val look = profile.shownMochi
     val summary =
-        if (look == null) stringResource(R.string.donChan)
+        if (look == null) stringResource(R.string.drumAvatar)
         else stringResource(
             R.string.lookSummary,
             stringResource(look.colour.label()),

@@ -31,7 +31,7 @@ Sign-in is with your Google account, through Google and our backend provider Sup
 
 | What | Why | Who can see it |
 |---|---|---|
-| Your display name and avatar choice (Don-chan, or your mochi's colour, face and hat) | To show you on leaderboards | **Everyone**, including people who aren't signed in |
+| Your display name and avatar choice (the drum, or your mochi's colour, face and hat) | To show you on leaderboards | **Everyone**, including people who aren't signed in |
 | Your scores (points, Good/Ok/Bad counts, combo, drum roll, soul gauge, crown, rank, controller, date) and the song they're on | The leaderboards | **Everyone** |
 | Songs you add (titles, artist, difficulty stars) | The shared song list | **Everyone**. The app doesn't show who added a song, but the record carries your account id while your account exists, and that id also appears on your scores |
 | A sign-in record kept by Supabase Authentication: an account id, and the email address, name and picture link that Google shares when you sign in | To let you sign in | **Only you and the service itself.** It isn't shown to anyone, isn't copied into the app's own tables and isn't used for anything but signing in |

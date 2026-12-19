@@ -5,11 +5,13 @@ const val MAX_NAME_LENGTH = 16
 /** What the player has chosen about themselves. A blank [name] shows as "You". */
 data class Profile(
     val name: String = "",
-    val avatar: ProfileAvatar = ProfileAvatar.DON_CHAN,
-    /** Kept while they go by Don-chan, so it's still dressed up if they switch back. */
+    val avatar: ProfileAvatar = ProfileAvatar.DRUM,
+    /** Kept while they go by the drum, so it's still dressed up if they switch back. */
     val mochi: MochiLook = MochiLook(),
+    /** Ids of the games they own (see [Game]). Only on this device. The song list can be limited to these. */
+    val ownedGames: Set<String> = emptySet(),
 ) {
-    /** The mochi to show for them, or null for Don-chan. */
+    /** The mochi to show for them, or null for the drum. */
     val shownMochi: MochiLook? get() = if (avatar == ProfileAvatar.MOCHI) mochi else null
 }
 

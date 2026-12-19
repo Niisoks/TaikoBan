@@ -218,7 +218,7 @@ fun OpenCVDialog(){
                 onConfirmation = { openAlertDialog.value = false },
                 dialogTitle = "OpenCV Status",
                 dialogText = if(initialized) "OpenCV Initialized" else "OpenCV failed to initialize!",
-                icon = R.drawable.donchan,
+                icon = R.drawable.star,
                 confirmButton = "Ok",
                 dismissButton = ""
             )

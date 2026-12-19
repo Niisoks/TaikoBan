@@ -29,7 +29,7 @@ class CommonUITest {
             NoticeDialog(
                 dialogTitle = "Test Title",
                 dialogText = "Test Text",
-                icon = R.drawable.donchan,
+                icon = R.drawable.star,
                 onConfirmation = { confirmationCalled = true }
             )
         }
@@ -47,7 +47,7 @@ class CommonUITest {
             NoticeDialog(
                 dialogTitle = "Test Title",
                 dialogText = "Test Text",
-                icon = R.drawable.donchan,
+                icon = R.drawable.star,
                 onDismissRequest =  {dismissCalled = true},
                 iconDescription = "Alert Dialog"
             )

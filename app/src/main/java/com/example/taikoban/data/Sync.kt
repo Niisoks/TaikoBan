@@ -375,7 +375,7 @@ internal fun RemoteScoreEntity.toScore(): Score? {
     )
 }
 
-/** Avatar choices are enum names; one this version doesn't know falls back to Don-chan. */
+/** Avatar choices are enum names; one this version doesn't know (or the old one, from before the drum) falls back to the drum. */
 internal fun RemoteProfileEntity.toUser(): User {
     val mochi = if (avatar == "MOCHI") {
         val colour = MochiColour.values().firstOrNull { it.name == mochiColour }

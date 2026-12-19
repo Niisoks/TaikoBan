@@ -110,21 +110,32 @@ fun TaikoStatRow(
     }
 }
 
-/** A small [TaikoChoice], for filters. */
+/**
+ * A small [TaikoChoice], for filters. One line by default; give long names more [maxLines]. Use
+ * [Role.Checkbox] for a list where any number can be picked.
+ */
 @Composable
-fun TaikoChip(text: String, selected: Boolean, onClick: () -> Unit, color: Color, modifier: Modifier = Modifier) {
+fun TaikoChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    color: Color,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 1,
+    role: Role = Role.RadioButton,
+) {
     Box(
         modifier
             .taikoGlow(selected, TaikoShapes.Pill)
             .clip(TaikoShapes.Pill)
             .background(if (selected) color else color.lighter(0.65f))
             .border(3.dp, if (selected) TaikoColors.Ink else TaikoColors.Disabled, TaikoShapes.Pill)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, role = role, onClick = onClick)
             .heightIn(min = 40.dp)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
-        TaikoLabel(text, fontSize = 14.sp, outline = 3.5.dp, maxLines = 1)
+        TaikoLabel(text, fontSize = 14.sp, outline = 3.5.dp, maxLines = maxLines)
     }
 }
 
@@ -160,7 +171,8 @@ fun TaikoAvatar(user: User, modifier: Modifier = Modifier, size: Dp = 44.dp) {
         contentAlignment = Alignment.Center,
     ) {
         if (user.mochi != null) Mochi(user.mochi, Modifier.fillMaxSize())
-        else Image(painterResource(user.profileIcon ?: R.drawable.donchan), contentDescription = null)
+        else if (user.profileIcon != null) Image(painterResource(user.profileIcon), contentDescription = null)
+        else TaikoDrumPicture(Modifier.fillMaxSize())
     }
 }
 

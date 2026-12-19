@@ -41,6 +41,7 @@ import com.example.taikoban.objects.ScoreBoardEntry
 import com.example.taikoban.objects.ScoreBoardSong
 import com.example.taikoban.objects.Song
 import com.example.taikoban.objects.SongForm
+import com.example.taikoban.objects.inGames
 import com.example.taikoban.objects.matching
 import com.example.taikoban.objects.toSong
 import com.example.taikoban.objects.User
@@ -82,6 +83,31 @@ class LocalScoreBoardViewModel : ViewModel(){
     /** What's typed in the search bar; the song list only shows songs that match it. */
     var searchQuery by mutableStateOf("")
         private set
+
+    /**
+     * Whether the song list is limited to the games the player owns. On every time the list is opened (see
+     * [resetGameFilter]); it only does anything once they've picked at least one game on the profile page.
+     */
+    var onlyMyGames by mutableStateOf(true)
+        private set
+
+    fun limitToMyGames(on: Boolean) {
+        onlyMyGames = on
+        showScores()
+    }
+
+    /** The song list was opened: the filter is back on. */
+    fun resetGameFilter() = limitToMyGames(true)
+
+    /** Marks [gameId] as owned, or not. */
+    fun setGameOwned(gameId: String, owned: Boolean) {
+        val now = profileState.value.ownedGames
+        changeProfile(profileState.value.copy(ownedGames = if (owned) now + gameId else now - gameId))
+    }
+
+    /** Owns every game in the catalogue, or none. */
+    fun setAllGamesOwned(owned: Boolean) =
+        changeProfile(profileState.value.copy(ownedGames = if (owned) games.mapTo(HashSet()) { it.id } else emptySet()))
 
     fun openSearch() {
         searchOpen = true
@@ -442,9 +468,11 @@ class LocalScoreBoardViewModel : ViewModel(){
     fun setMochi(look: MochiLook) = changeProfile(profileState.value.copy(mochi = look))
 
     private fun changeProfile(profile: Profile) {
+        // The games you own stay on this device, so changing them is nothing to tell the server.
+        val publicChange = profile.copy(ownedGames = emptySet()) != profileState.value.copy(ownedGames = emptySet())
         applyProfile(profile)
         profileStore?.save(profile)
-        if (account.syncs) pushProfile()
+        if (account.syncs && publicChange) pushProfile()
     }
 
     private fun applyProfile(profile: Profile) {
@@ -470,7 +498,8 @@ class LocalScoreBoardViewModel : ViewModel(){
             val plays = yours[board.song.uid].orEmpty()
             board.copy(scoreBoardEntries = (shown + plays.map { it.toEntry(you) }).toMutableList())
         }
-        filteredScoreBoard.value = scoreBoard.value.matching(searchQuery)
+        val ownedOnly = if (onlyMyGames) scoreBoard.value.inGames(profileState.value.ownedGames) else scoreBoard.value
+        filteredScoreBoard.value = ownedOnly.matching(searchQuery)
     }
 
     private companion object {

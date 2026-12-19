@@ -130,7 +130,7 @@
     <string name="hat">Hat</string>
     <string name="savesAsYouGo">Changes save as you go.</string>
     <string name="lookSummary">%1$s · %2$s · %3$s</string>
-    <string name="donChan">Don-chan</string>
+    <string name="drumAvatar">Drum</string>
     <string name="mochi">Mochi</string>
     <string name="colourTomato">Tomato</string>
     <string name="colourRaspberry">Raspberry</string>
@@ -258,6 +258,16 @@
     <string name="credits">Credits</string>
     <string name="creditsText">The song list (titles, artists, genres and star ratings for every Taiko game) comes from the song lists compiled by Taiko Time. Taiko no Tatsujin and everything in it belongs to Bandai Namco: TaikoBan is a fan-made app and isn\'t connected to them.</string>
     <string name="creditsOpen">Visit Taiko Time</string>
+    <string name="myGames">My games</string>
+    <string name="myGamesExplainer">Pick the Taiko games you own. The song list then only shows songs from them (you can switch that off on the song list). This stays on your phone.</string>
+    <string name="myGamesCount">%1$d of %2$d games picked</string>
+    <string name="selectAllGames">Select all</string>
+    <string name="clearGames">Clear</string>
+    <string name="showGames">Show the games</string>
+    <string name="hideGames">Hide the games</string>
+    <string name="onlyMyGames">Only songs from my games</string>
+    <string name="gameFilterOn">On</string>
+    <string name="gameFilterOff">Off, showing every song</string>
     <string name="account">Account</string>
     <string name="signInWithGoogle">Sign in with Google</string>
     <string name="signInExplainer">Sign in (16 and over) to put your name, mochi and scores on the public leaderboards. We keep an account id, not your email. Everything still works without signing in.</string>

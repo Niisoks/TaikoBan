@@ -58,7 +58,7 @@ class LocalDatabaseTest {
         val waiting = saved("waiting", 2)
         store.add(sent)
         store.add(waiting)
-        database.remote().insertProfiles(listOf(RemoteProfileEntity("someone", "Kumo", "DON_CHAN", null, null, null)))
+        database.remote().insertProfiles(listOf(RemoteProfileEntity("someone", "Kumo", "DRUM", null, null, null)))
 
         database.scores().forgetServer()
         database.remote().deleteScores()
@@ -81,7 +81,7 @@ class LocalDatabaseTest {
         val sync = RoomSyncStore(database, ProofFiles(java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "proofs-count-test")))
         fun download(scores: List<RemoteScoreEntity>, profiles: List<RemoteProfileEntity>) =
             Download("me", scores, emptyList(), profiles)
-        val kumo = RemoteProfileEntity("kumo", "Kumo", "DON_CHAN", null, null, null)
+        val kumo = RemoteProfileEntity("kumo", "Kumo", "DRUM", null, null, null)
 
         // First time: two players' scores, one profile, and one of your own scores restored.
         val first = download(listOf(remoteScore("a", "kumo"), remoteScore("b", "kumo"), remoteScore("mine", "me")), listOf(kumo))

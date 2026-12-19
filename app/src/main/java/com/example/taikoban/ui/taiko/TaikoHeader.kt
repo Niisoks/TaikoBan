@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -34,7 +35,10 @@ import kotlin.math.sin
 private val TitleInset = 70.dp
 
 /** A drum seen face on: coloured shell, ring of tacks, pale skin. */
-fun Modifier.drumFace(shell: Color = TaikoColors.Ka): Modifier = drawBehind {
+fun Modifier.drumFace(shell: Color = TaikoColors.Ka): Modifier = drawBehind { drawDrum(shell) }
+
+/** A drum seen from the front: ink edge, [shell], a ring of tacks, then the skin. Fills the largest circle that fits. */
+internal fun DrawScope.drawDrum(shell: Color) {
     val radius = size.minDimension / 2
     drawCircle(TaikoColors.Ink, radius)
     drawCircle(shell, radius * 0.90f)

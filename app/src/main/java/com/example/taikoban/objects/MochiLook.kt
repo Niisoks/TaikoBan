@@ -3,7 +3,7 @@ package com.example.taikoban.objects
 // The names of these enums' values are what gets saved, so add to them freely but don't rename them.
 
 /** Whose picture a player goes by. */
-enum class ProfileAvatar { DON_CHAN, MOCHI }
+enum class ProfileAvatar { DRUM, MOCHI }
 
 /** The 20 colours a mochi comes in. None so dark that its face gets lost. */
 enum class MochiColour(val argb: Long) {

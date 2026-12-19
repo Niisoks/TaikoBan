@@ -36,6 +36,7 @@ private const val AVATAR = "avatar"
 private const val COLOUR = "colour"
 private const val FACE = "face"
 private const val HAT = "hat"
+private const val GAMES = "games"
 
 internal fun Profile.toValues(): Map<String, String> = mapOf(
     NAME to name,
@@ -43,6 +44,8 @@ internal fun Profile.toValues(): Map<String, String> = mapOf(
     COLOUR to mochi.colour.name,
     FACE to mochi.face.name,
     HAT to mochi.hat.name,
+    // Game ids are lower case letters, digits and dashes, so a comma can't be in one.
+    GAMES to ownedGames.sorted().joinToString(","),
 )
 
 /** Anything missing or unknown (say, from a newer version) falls back to the default. */
@@ -56,6 +59,7 @@ internal fun profileFrom(read: (String) -> String?): Profile {
             face = named(read(FACE), default.mochi.face),
             hat = named(read(HAT), default.mochi.hat),
         ),
+        ownedGames = read(GAMES).orEmpty().split(',').filter { it.isNotBlank() }.toSet(),
     )
 }
 

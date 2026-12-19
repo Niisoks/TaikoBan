@@ -267,7 +267,7 @@ class SyncTest {
     }
 
     @Test
-    fun anUnknownAvatarFallsBackToDonChan() {
+    fun anUnknownAvatarFallsBackToTheDrum() {
         val profile = JSONObject("""{"id":"u","display_name":"Kumo","avatar":"MOCHI","mochi_colour":"FUTURE_COLOUR","mochi_face":"WINK","mochi_hat":"NONE"}""")
         assertNull(profile.toRemoteProfile()!!.toUser().mochi)
         assertNull(JSONObject("""{"id":"x"}""").toRemoteScore())
