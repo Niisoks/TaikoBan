@@ -25,7 +25,9 @@ fun supabaseSetting(name: String): String {
 // Release signing: the keystore and its passwords live in local.properties (or the environment), never in git.
 // Without all four, release builds are signed with the debug key, which is fine for trying one but not for Play.
 val releaseSigningKeys = listOf("RELEASE_STORE_FILE", "RELEASE_STORE_PASSWORD", "RELEASE_KEY_ALIAS", "RELEASE_KEY_PASSWORD")
-val releaseSigningReady = releaseSigningKeys.all { localSetting(it).isNotEmpty() }
+// -PdebugSignRelease signs the release build with the debug key even when the real one is set, so it can be
+// installed over a debug install (keeping its data) to try out what R8 did to it.
+val releaseSigningReady = !project.hasProperty("debugSignRelease") && releaseSigningKeys.all { localSetting(it).isNotEmpty() }
 
 android {
     namespace = "com.example.taikoban"
@@ -72,7 +74,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: removes unused code and resources and shortens names. Rules for what must stay are in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

@@ -19,3 +19,11 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# --- TaikoBan release rules (R8) ---
+
+# OpenCV's native code finds its Java classes and methods by name, so none of them can be removed or renamed.
+-keep class org.opencv.** { *; }
+
+# Readable crash reports: line numbers stay, file names are hidden.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
