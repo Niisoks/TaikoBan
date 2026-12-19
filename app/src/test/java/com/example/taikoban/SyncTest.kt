@@ -9,7 +9,9 @@ import com.example.taikoban.data.ScoreEntity
 import com.example.taikoban.data.SessionStore
 import com.example.taikoban.data.SongEntity
 import com.example.taikoban.data.SupabaseApi
+import com.example.taikoban.data.SyncEvent
 import com.example.taikoban.data.SyncOutcome
+import com.example.taikoban.data.SyncStatus
 import com.example.taikoban.data.SyncRepository
 import com.example.taikoban.data.SyncStore
 import com.example.taikoban.data.formatTime
@@ -30,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -98,8 +101,10 @@ class SyncTest {
         }
 
         override suspend fun readProof(score: ScoreEntity) = score.proofPath?.let { proofs[it] }
-        override suspend fun saveDownload(download: Download) {
+        var changes = 0
+        override suspend fun saveDownload(download: Download): Int {
             downloaded = download
+            return changes
         }
     }
 
@@ -379,5 +384,81 @@ class SyncTest {
         api.deleteFails = null
         assertFalse(SyncRepository(api, signedIn(api), FakeStore()).withdrawRemote("s1"))
         assertTrue(api.events.isEmpty())
+    }
+
+    // --- What the toast and the spinner are told ---
+
+    @Test
+    fun aFinishedSyncReportsWhatWasSentAndWhatChangedHere() = runBlocking {
+        val api = FakeApi()
+        val status = SyncStatus()
+        val store = FakeStore(mutableListOf(song("added-1")), mutableListOf(score("s1"), score("s2")))
+        store.changes = 3
+        val events = mutableListOf<SyncEvent>()
+        val job = kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Unconfined) { status.events.collect { events += it } }
+
+        SyncRepository(api, signedIn(api), store, status).sync(manual = true)
+        job.cancel()
+
+        assertEquals(listOf(SyncEvent(SyncOutcome.DONE, sent = 3, updated = 3, manual = true)), events)
+    }
+
+    @Test
+    fun aSyncThatCouldntFinishIsReportedAsFailedWithWhatDidGoUp() = runBlocking {
+        val api = FakeApi()
+        api.failures["s2"] = IOException("offline")
+        val status = SyncStatus()
+        val store = FakeStore(scores = mutableListOf(score("s1"), score("s2")))
+        val events = mutableListOf<SyncEvent>()
+        val job = kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Unconfined) { status.events.collect { events += it } }
+
+        SyncRepository(api, signedIn(api), store, status).sync()
+        job.cancel()
+
+        assertEquals(listOf(SyncEvent(SyncOutcome.RETRY, sent = 1, updated = 0, manual = false)), events)
+    }
+
+    @Test
+    fun aSyncThatDidNothingBecauseNobodyIsSignedInReportsNothing() = runBlocking {
+        val api = FakeApi()
+        val status = SyncStatus()
+        val events = mutableListOf<SyncEvent>()
+        val job = kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Unconfined) { status.events.collect { events += it } }
+        SyncRepository(api, signedOut(api), FakeStore(), status).sync(manual = true)
+        job.cancel()
+        assertTrue(events.isEmpty())
+        assertFalse(status.syncing.value)
+    }
+
+    @Test
+    fun theAppOnlyTellsYouAboutItsOwnSyncsWhenSomethingChanged() {
+        val quiet = SyncEvent(SyncOutcome.DONE, sent = 0, updated = 0, manual = false)
+        assertFalse(quiet.shown)
+        assertTrue(quiet.copy(updated = 2).shown)
+        assertTrue(quiet.copy(sent = 1).shown)
+        // Couldn't reach the server on its own (say, launching offline): no nagging.
+        assertFalse(quiet.copy(outcome = SyncOutcome.RETRY).shown)
+        // You pressed the button: you always hear back.
+        assertTrue(quiet.copy(manual = true).shown)
+        assertTrue(quiet.copy(outcome = SyncOutcome.RETRY, manual = true).shown)
+    }
+
+    @Test
+    fun onlyOneSyncRunsAtATime() = runBlocking {
+        val status = SyncStatus()
+        val order = mutableListOf<String>()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val first = kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Unconfined) {
+            status.exclusive { order += "first starts"; gate.await(); order += "first ends" }
+        }
+        val second = kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Unconfined) {
+            status.exclusive { order += "second" }
+        }
+        assertEquals(listOf("first starts"), order)
+        gate.complete(Unit)
+        first.join()
+        second.join()
+        assertEquals(listOf("first starts", "first ends", "second"), order)
+        assertFalse(status.syncing.value)
     }
 }

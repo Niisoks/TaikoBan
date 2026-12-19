@@ -19,6 +19,8 @@ import com.example.taikoban.data.ScoreModeration
 import com.example.taikoban.data.ProofFiles
 import com.example.taikoban.data.ProofWithdrawer
 import com.example.taikoban.data.RemotePlay
+import com.example.taikoban.data.SyncOutcome
+import com.example.taikoban.data.SyncStatus
 import com.example.taikoban.data.SignInCancelledException
 import com.example.taikoban.data.ProfileStore
 import com.example.taikoban.data.SavedScore
@@ -103,6 +105,38 @@ class LocalScoreBoardViewModel : ViewModel(){
 
     private var adminCheck: (suspend () -> Boolean)? = null
     private var moderation: ScoreModeration? = null
+    private var syncNow: (suspend () -> SyncOutcome)? = null
+    private var retryLater: () -> Unit = {}
+
+    /** True whenever a sync is running, whoever started it: the sync button spins while this is. */
+    var syncing by mutableStateOf(false)
+        private set
+
+    /**
+     * Follows [status] for the sync button's spinner, and says how to sync right now (for the button) and
+     * how to ask for another go later when that couldn't be done. Only the first call counts.
+     */
+    fun useSync(
+        status: SyncStatus,
+        run: suspend () -> SyncOutcome,
+        retryLater: () -> Unit,
+        scope: CoroutineScope = viewModelScope,
+    ) {
+        if (syncNow != null) return
+        syncNow = run
+        this.retryLater = retryLater
+        scope.launch { status.syncing.collect { syncing = it } }
+    }
+
+    /** The sync button: sends what's waiting and downloads the boards now. Nothing to do when signed out. */
+    fun syncNow(scope: CoroutineScope = viewModelScope) {
+        val run = syncNow ?: return
+        if (!account.syncs || syncing) return
+        scope.launch {
+            // One that couldn't reach the server is tried again once there's a connection.
+            if (run() == SyncOutcome.RETRY) retryLater()
+        }
+    }
     private var deletion: AccountDeletion? = null
     private var export: DataExport? = null
 

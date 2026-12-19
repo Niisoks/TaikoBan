@@ -50,6 +50,7 @@ import com.example.taikoban.ui.taiko.TaikoBubble
 import com.example.taikoban.data.ReviewAction
 import com.example.taikoban.objects.ScoreBoardEntry
 import com.example.taikoban.objects.Verification
+import com.example.taikoban.ui.common.SyncButton
 import com.example.taikoban.ui.taiko.TaikoButton
 import com.example.taikoban.ui.taiko.TaikoChip
 import com.example.taikoban.ui.taiko.TaikoColors
@@ -102,6 +103,7 @@ fun SongScoreboardScreen(
             backDescription = stringResource(R.string.back),
             // By route rather than just popping, so a double tap can't pop the song list as well.
             onBack = { navController.popBackStack(NavLocation.SCOREBOARD.route, inclusive = true) },
+            trailing = { SyncButton(viewModel) },
         )
         if (songBoard == null) {
             Box(Modifier.padding(16.dp)) {

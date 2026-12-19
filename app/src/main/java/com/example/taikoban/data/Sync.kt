@@ -40,7 +40,8 @@ interface SyncStore {
     /** The server has [score]; it was saved as [verification]. Its proof photo, if any, is done with. */
     suspend fun markScoreSynced(score: ScoreEntity, verification: String)
     suspend fun readProof(score: ScoreEntity): ByteArray?
-    suspend fun saveDownload(download: Download)
+    /** Saves what came down, and returns how many records that added, changed or removed here. */
+    suspend fun saveDownload(download: Download): Int
 }
 
 /**
@@ -52,19 +53,36 @@ class SyncRepository(
     private val api: SupabaseApi,
     private val auth: AuthRepository,
     private val store: SyncStore,
+    private val status: SyncStatus = SyncStatus(),
 ) {
-    suspend fun sync(): SyncOutcome {
+    /** Records sent in the sync that's running, for its [SyncEvent]. Only touched inside [SyncStatus.exclusive]. */
+    private var sent = 0
+
+    /** [manual]: the player pressed the sync button, so they're told how it went even when nothing changed. */
+    suspend fun sync(manual: Boolean = false): SyncOutcome {
         // Tests (and anything else that set this) never reach the backend, whatever the account says.
         if (OfflineOnly.enabled) return SyncOutcome.SKIPPED
         val account = auth.account.value as? Account.SignedIn ?: return SyncOutcome.SKIPPED
         if (!account.syncs) return SyncOutcome.SKIPPED
-        return try {
-            val token = auth.accessToken() ?: return SyncOutcome.SKIPPED
-            upload(account.uid, token)
-            download(account.uid, token)
-            SyncOutcome.DONE
-        } catch (e: IOException) {
-            SyncOutcome.RETRY
+        return status.exclusive {
+            sent = 0
+            var updated = 0
+            var skipped = false
+            val outcome = try {
+                val token = auth.accessToken()
+                if (token == null) {
+                    skipped = true
+                    SyncOutcome.SKIPPED
+                } else {
+                    upload(account.uid, token)
+                    updated = download(account.uid, token)
+                    SyncOutcome.DONE
+                }
+            } catch (e: IOException) {
+                SyncOutcome.RETRY
+            }
+            if (!skipped) status.report(SyncEvent(outcome, sent, updated, manual))
+            outcome
         }
     }
 
@@ -72,8 +90,12 @@ class SyncRepository(
         // Songs first, so a score never lands on the server before its song.
         for (song in store.unsyncedSongs()) {
             send("songs", song.toRow(), token) { store.markSongSynced(song.id) }
+            sent++
         }
-        for (score in store.unsyncedScores()) sendScore(score, uid, token)
+        for (score in store.unsyncedScores()) {
+            sendScore(score, uid, token)
+            sent++
+        }
     }
 
     /**
@@ -135,11 +157,12 @@ class SyncRepository(
         done()
     }
 
-    private suspend fun download(uid: String, token: String) {
+    /** Returns how many records the download changed on this device. */
+    private suspend fun download(uid: String, token: String): Int {
         val profiles = api.select("profiles", "select=id,display_name,avatar,mochi_colour,mochi_face,mochi_hat&order=id", token)
         val songs = api.select("songs", "select=*&order=id", token)
         val scores = api.select("scores", "select=*&order=id", token)
-        store.saveDownload(
+        return store.saveDownload(
             Download(
                 ownUid = uid,
                 scores = scores.mapNotNull { it.toRemoteScore() },
@@ -173,18 +196,38 @@ class RoomSyncStore(private val db: LocalDatabase, private val files: ProofFiles
 
     override suspend fun readProof(score: ScoreEntity): ByteArray? = score.proofPath?.let(files::read)
 
-    override suspend fun saveDownload(download: Download) = db.withTransaction {
+    override suspend fun saveDownload(download: Download): Int = db.withTransaction {
+        var changed = 0
         val (own, others) = download.scores.partition { it.userId == download.ownUid }
+
+        // Your scores: ones the server has that this device doesn't, or whose verification changed.
+        val ownHere = db.scores().verifications().associate { it.id to it.state }
+        changed += own.count { ownHere[it.id] == null || ownHere[it.id] != it.verification }
         db.scores().insertDownloaded(own.map { it.toOwnScore() })
         // Already-saved scores keep their place, but an admin's decision on them comes through.
         own.forEach { db.scores().setVerification(it.id, it.verification) }
+
+        // Everyone else's: added, changed or gone.
+        val othersHere = db.remote().verifications().associate { it.id to it.state }
+        val othersNow = others.associate { it.id to it.verification }
+        changed += othersNow.count { (id, verification) -> othersHere[id] != verification }
+        changed += othersHere.keys.count { it !in othersNow }
         db.remote().deleteScores()
         db.remote().insertScores(others)
+
+        val profilesHere = db.remote().profilesOnce().associateBy { it.id }
+        changed += download.profiles.count { profilesHere[it.id] != it }
+        changed += profilesHere.keys.count { id -> download.profiles.none { it.id == id } }
         db.remote().deleteProfiles()
         db.remote().insertProfiles(download.profiles)
+
         // A song that's still waiting to go up isn't replaced by the server's copy.
         val waiting = db.songs().unsyncedIds().toSet()
-        db.songs().insertDownloaded(download.songs.filter { it.id !in waiting })
+        val songs = download.songs.filter { it.id !in waiting }
+        val songsHere = db.songs().verifications().associate { it.id to it.state }
+        changed += songs.count { songsHere[it.id] != it.verification }
+        db.songs().insertDownloaded(songs)
+        changed
     }
 }
 

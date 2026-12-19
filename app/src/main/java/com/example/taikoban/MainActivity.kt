@@ -2,6 +2,11 @@ package com.example.taikoban
 
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.example.taikoban.data.SyncEvent
+import com.example.taikoban.data.SyncOutcome
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -58,6 +63,13 @@ import org.opencv.android.OpenCVLoader
 class MainActivity : ComponentActivity() {
     private val scoreBoardViewModel: LocalScoreBoardViewModel by viewModels()
 
+    /** What the toast says about a sync that just finished. */
+    private fun syncMessage(event: SyncEvent): String = when {
+        event.outcome == SyncOutcome.RETRY -> getString(R.string.syncFailed)
+        event.sent + event.updated == 0 -> getString(R.string.syncUpToDate)
+        else -> getString(R.string.syncDone, event.sent, event.updated)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Before the first frame, so there's no flash of the default profile.
@@ -70,11 +82,11 @@ class MainActivity : ComponentActivity() {
         scoreBoardViewModel.useRemotePlays(RoomRemoteStore(database.remote()).plays())
         val backend = Backend.get(this)
         val proofFiles = ProofFiles(this)
-        scoreBoardViewModel.useProofs(
-            proofFiles,
-            ProofRepository(database.scores(), proofFiles, SyncRepository(backend.api, backend.auth, RoomSyncStore(database, proofFiles))),
-        )
-        val admin = AdminRepository(backend.api, backend.auth)
+        val syncRepository = SyncRepository(backend.api, backend.auth, RoomSyncStore(database, proofFiles), backend.syncStatus)
+        scoreBoardViewModel.useProofs(proofFiles, ProofRepository(database.scores(), proofFiles, syncRepository, onChanged = requestSync))
+        // The sync button syncs right now (and says how it went); if it can't reach the server it's queued for when it can.
+        scoreBoardViewModel.useSync(backend.syncStatus, run = { syncRepository.sync(manual = true) }, retryLater = requestSync)
+        val admin = AdminRepository(backend.api, backend.auth, onChanged = requestSync)
         scoreBoardViewModel.useAdminCheck(admin::isAdmin)
         scoreBoardViewModel.usePrivacy(
             AccountDeletion(backend.api, backend.auth, RoomAccountStore(database)),
@@ -87,6 +99,14 @@ class MainActivity : ComponentActivity() {
             backend.auth.account.collect { if (it.syncs) requestSync() }
         }
         SyncScheduler.keepFresh(this)
+        // Tells the player how each sync went, while the app is on screen (not from the background job).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                backend.syncStatus.events.collect { event ->
+                    if (event.shown) Toast.makeText(this@MainActivity, syncMessage(event), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
         setContent {
             val navController = rememberNavController()
             // Scoped to the activity, so rotating doesn't throw away submitted scores.

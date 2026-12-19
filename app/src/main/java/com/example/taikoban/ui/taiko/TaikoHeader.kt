@@ -49,7 +49,7 @@ fun Modifier.drumFace(shell: Color = TaikoColors.Ka): Modifier = drawBehind {
 
 /**
  * A page's title banner: dark festival curtain with a drum for a back button. Leave out [onBack] on
- * the first page, which has nowhere to go back to.
+ * the first page, which has nowhere to go back to; [leading] can then use that corner instead.
  */
 @Composable
 fun TaikoHeader(
@@ -58,6 +58,7 @@ fun TaikoHeader(
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val curtain = TaikoColors.Don.darker(0.55f)
     StatusBarColor(curtain)
@@ -87,6 +88,15 @@ fun TaikoHeader(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Default.ArrowBack, contentDescription = backDescription, tint = TaikoColors.Ink)
+            }
+        }
+        if (onBack == null) {
+            leading?.let {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 10.dp)
+                ) { it() }
             }
         }
         trailing?.let {

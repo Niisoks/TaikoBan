@@ -40,7 +40,12 @@ data class AdminQueue(val scores: List<PendingScore>, val songs: List<PendingSon
  * and approves or declines through the `review` function. Nothing here decides anything: the server
  * checks the caller is an admin every time, so a modified app gets nowhere. Failures throw [IOException].
  */
-class AdminRepository(private val api: SupabaseApi, private val auth: AuthRepository) {
+class AdminRepository(
+    private val api: SupabaseApi,
+    private val auth: AuthRepository,
+    /** Called after a review changed something on the server, so this device catches up with a sync. */
+    private val onChanged: () -> Unit = {},
+) {
 
     /** Whether the signed-in account is an admin. False when signed out or offline-only. */
     suspend fun isAdmin(): Boolean {
@@ -82,6 +87,7 @@ class AdminRepository(private val api: SupabaseApi, private val auth: AuthReposi
         val token = token() ?: throw BackendException("Sign in first")
         val body = JSONObject().put("kind", kind.wire).put("id", id).put("decision", action.wire)
         api.callFunction("review", body, token)
+        onChanged()
     }
 
     private suspend fun token(): String? {

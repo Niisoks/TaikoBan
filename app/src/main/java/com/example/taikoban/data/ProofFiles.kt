@@ -43,11 +43,14 @@ class ProofRepository(
     private val dao: ScoreDao,
     private val files: ProofFiles,
     private val sync: SyncRepository,
+    /** Called after a photo was taken back, so the server and this device settle with a sync. */
+    private val onChanged: () -> Unit = {},
 ) : ProofWithdrawer {
     override suspend fun withdraw(score: SavedScore): Boolean {
         if (score.synced && !sync.withdrawRemote(score.id)) return false
         dao.withdrawProof(score.id)
         score.proofPath?.let(files::delete)
+        onChanged()
         return true
     }
 }

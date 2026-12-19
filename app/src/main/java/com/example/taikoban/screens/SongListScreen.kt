@@ -57,6 +57,7 @@ import com.example.taikoban.ui.taiko.TaikoGenreFade
 import com.example.taikoban.ui.taiko.TaikoGenreSign
 import com.example.taikoban.ui.taiko.TaikoHeader
 import com.example.taikoban.ui.taiko.TaikoPlayerPicture
+import com.example.taikoban.ui.common.SyncButton
 import com.example.taikoban.viewModels.LocalScoreBoardViewModel
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -148,6 +149,7 @@ fun SongListScreen(navController: NavController, viewModel: LocalScoreBoardViewM
     Column(Modifier.fillMaxSize()) {
         TaikoHeader(
             title = stringResource(R.string.songList),
+            leading = { SyncButton(viewModel) },
             trailing = {
                 val openProfile = stringResource(R.string.openProfile)
                 TaikoPlayerPicture(

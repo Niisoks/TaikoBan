@@ -3,7 +3,11 @@ package com.example.taikoban
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.taikoban.data.LocalDatabase
+import com.example.taikoban.data.Download
+import com.example.taikoban.data.ProofFiles
 import com.example.taikoban.data.RemoteProfileEntity
+import com.example.taikoban.data.RemoteScoreEntity
+import com.example.taikoban.data.RoomSyncStore
 import com.example.taikoban.data.RoomScoreStore
 import com.example.taikoban.data.SavedScore
 import com.example.taikoban.objects.DifficultyLevel
@@ -66,5 +70,28 @@ class LocalDatabaseTest {
             store.saved().first(),
         )
         assertEquals(emptyList<RemoteProfileEntity>(), database.remote().profiles().first())
+    }
+
+    private fun remoteScore(id: String, user: String, verification: String = "VERIFIED") = RemoteScoreEntity(
+        id, user, "gurenge", "EXTREME", 500, 20, 0, 900000, 500, 3, 1f, "FULL_COMBO", null, null, "DRUM", 1, verification,
+    )
+
+    @Test
+    fun aDownloadCountsOnlyWhatChangedOnThisDevice() = runBlocking {
+        val sync = RoomSyncStore(database, ProofFiles(java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "proofs-count-test")))
+        fun download(scores: List<RemoteScoreEntity>, profiles: List<RemoteProfileEntity>) =
+            Download("me", scores, emptyList(), profiles)
+        val kumo = RemoteProfileEntity("kumo", "Kumo", "DON_CHAN", null, null, null)
+
+        // First time: two players' scores, one profile, and one of your own scores restored.
+        val first = download(listOf(remoteScore("a", "kumo"), remoteScore("b", "kumo"), remoteScore("mine", "me")), listOf(kumo))
+        assertEquals(4, sync.saveDownload(first))
+
+        // The same again: nothing changed.
+        assertEquals(0, sync.saveDownload(first))
+
+        // One got unverified, one was deleted, your own was approved: three changes.
+        val later = download(listOf(remoteScore("a", "kumo", "UNVERIFIED"), remoteScore("mine", "me", "PENDING")), listOf(kumo))
+        assertEquals(3, sync.saveDownload(later))
     }
 }

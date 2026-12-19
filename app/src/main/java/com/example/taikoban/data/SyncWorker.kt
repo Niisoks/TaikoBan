@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val backend = Backend.get(applicationContext)
-        val repository = SyncRepository(backend.api, backend.auth, RoomSyncStore(LocalDatabase.get(applicationContext), ProofFiles(applicationContext)))
+        val repository = SyncRepository(backend.api, backend.auth, RoomSyncStore(LocalDatabase.get(applicationContext), ProofFiles(applicationContext)), backend.syncStatus)
         return when (repository.sync()) {
             SyncOutcome.DONE, SyncOutcome.SKIPPED -> Result.success()
             SyncOutcome.RETRY -> Result.retry()

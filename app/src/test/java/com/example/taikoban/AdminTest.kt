@@ -9,6 +9,8 @@ import com.example.taikoban.data.OfflineOnly
 import com.example.taikoban.data.ModerationStore
 import com.example.taikoban.data.ProfileSync
 import com.example.taikoban.data.ReviewAction
+import com.example.taikoban.data.SyncOutcome
+import com.example.taikoban.data.SyncStatus
 import com.example.taikoban.data.SavedScore
 import com.example.taikoban.data.ScoreModeration
 import com.example.taikoban.objects.DifficultyLevel
@@ -26,6 +28,7 @@ import com.example.taikoban.viewModels.LocalScoreBoardViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -303,5 +306,94 @@ class AdminTest {
         val unsent = SavedScore("s1", "gurenge", score, PeripheralType.DRUM, 1)
         assertNull(unsent.toEntry(entry.user).id)
         assertEquals("s1", unsent.copy(synced = true).toEntry(entry.user).id)
+    }
+
+    // --- Syncing after changes, and pull to refresh ---
+
+    @Test
+    fun aReviewAsksForASyncSoThisDeviceCatchesUp() = runBlocking {
+        val api = FakeApi()
+        var syncs = 0
+        val admin = AdminRepository(api, signedIn(api), onChanged = { syncs++ })
+        admin.review(ReviewKind.SCORE, "s1", approve = true)
+        admin.moderateScore("s2", ReviewAction.DELETE)
+        assertEquals(2, syncs)
+        api.reviewFails = BackendException("Admins only", code = 403)
+        try {
+            admin.review(ReviewKind.SCORE, "s3", approve = true)
+        } catch (e: BackendException) {
+            // A refused review changed nothing, so nothing to sync.
+        }
+        assertEquals(2, syncs)
+    }
+
+    private fun syncingViewModel(
+        api: FakeApi,
+        status: SyncStatus,
+        run: suspend () -> SyncOutcome,
+        retries: MutableList<String>,
+    ): Pair<LocalScoreBoardViewModel, CoroutineScope> {
+        val auth = AuthRepository(api, MemorySession(null), now = { 1_000L })
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val vm = LocalScoreBoardViewModel()
+        vm.useAuth(auth, ProfileSync(api, auth), scope)
+        vm.useSync(status, run, retryLater = { retries += "retry" }, scope = scope)
+        return vm to scope
+    }
+
+    @Test
+    fun theSyncButtonSyncsOnlyWhenSignedIn() {
+        val api = FakeApi()
+        var runs = 0
+        val (vm, scope) = syncingViewModel(api, SyncStatus(), { runs++; SyncOutcome.DONE }, mutableListOf())
+
+        vm.syncNow(scope) // signed out: nothing to sync
+        assertEquals(0, runs)
+
+        vm.signIn { GoogleIdToken("id-token", "nonce") }
+        vm.syncNow(scope)
+        assertEquals(1, runs)
+    }
+
+    @Test
+    fun aSyncThatCantReachTheServerIsQueuedForLater() {
+        val api = FakeApi()
+        val retries = mutableListOf<String>()
+        val (vm, scope) = syncingViewModel(api, SyncStatus(), { SyncOutcome.RETRY }, retries)
+        vm.signIn { GoogleIdToken("id-token", "nonce") }
+
+        vm.syncNow(scope)
+        assertEquals(listOf("retry"), retries)
+    }
+
+    @Test
+    fun theButtonSpinsWhileAnySyncRunsAndIsntPressedTwice() {
+        val api = FakeApi()
+        val status = SyncStatus()
+        var runs = 0
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val (vm, scope) = syncingViewModel(api, status, { runs++; status.exclusive { gate.await() }; SyncOutcome.DONE }, mutableListOf())
+        vm.signIn { GoogleIdToken("id-token", "nonce") }
+        assertFalse(vm.syncing)
+
+        vm.syncNow(scope)
+        assertTrue(vm.syncing) // the sync button's spinner
+        vm.syncNow(scope) // pressed again while it runs: ignored
+        assertEquals(1, runs)
+        gate.complete(Unit)
+        assertFalse(vm.syncing)
+    }
+
+    @Test
+    fun aSyncTheAppStartsItselfSpinsTheButtonToo() = runBlocking {
+        val api = FakeApi()
+        val status = SyncStatus()
+        val (vm, _) = syncingViewModel(api, status, { SyncOutcome.DONE }, mutableListOf())
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val background = kotlinx.coroutines.GlobalScope.launch(Dispatchers.Unconfined) { status.exclusive { gate.await() } }
+        assertTrue(vm.syncing)
+        gate.complete(Unit)
+        background.join()
+        assertFalse(vm.syncing)
     }
 }

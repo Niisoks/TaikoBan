@@ -143,6 +143,9 @@ data class SongEntity(
     @ColumnInfo(defaultValue = "0") val synced: Boolean = false,
 )
 
+/** A row's id and one of its states, for working out what a download changed. */
+data class IdState(val id: String, val state: String)
+
 @Dao
 interface ScoreDao {
     @Query("SELECT * FROM scores ORDER BY submittedAt, id")
@@ -160,6 +163,9 @@ interface ScoreDao {
     /** The server has it. [verification] is what it was saved as; the proof photo has been sent or dropped. */
     @Query("UPDATE scores SET synced = 1, verification = :verification, proofPath = NULL WHERE id = :id")
     suspend fun markSynced(id: String, verification: String)
+
+    @Query("SELECT id, verification AS state FROM scores")
+    suspend fun verifications(): List<IdState>
 
     /** The account is gone: everything the server had is gone, so it all waits to be sent again, unverified. */
     @Query("UPDATE scores SET synced = 0, verification = 'UNVERIFIED', proofPath = NULL WHERE synced = 1")
@@ -202,6 +208,9 @@ interface SongDao {
     @Query("SELECT id FROM songs WHERE synced = 0")
     suspend fun unsyncedIds(): List<String>
 
+    @Query("SELECT id, verification AS state FROM songs")
+    suspend fun verifications(): List<IdState>
+
     /** Songs from the server: they replace what's here, which is how a verified song shows as verified. */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDownloaded(songs: List<SongEntity>)
@@ -214,6 +223,12 @@ interface RemoteDao {
 
     @Query("SELECT * FROM remote_profiles")
     fun profiles(): Flow<List<RemoteProfileEntity>>
+
+    @Query("SELECT id, verification AS state FROM remote_scores")
+    suspend fun verifications(): List<IdState>
+
+    @Query("SELECT * FROM remote_profiles")
+    suspend fun profilesOnce(): List<RemoteProfileEntity>
 
     @Query("UPDATE remote_scores SET verification = :verification WHERE id = :id")
     suspend fun setVerification(id: String, verification: String)
