@@ -54,7 +54,7 @@ class AuthTest {
             throw BackendException("offline") // signing out locally must work anyway
         }
 
-        override suspend fun upsert(table: String, row: JSONObject, accessToken: String) {
+        override suspend fun upsert(table: String, row: JSONObject, accessToken: String, ignoreDuplicates: Boolean) {
             upserts += table to row
         }
     }

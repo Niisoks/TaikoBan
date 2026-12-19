@@ -2,4 +2,6 @@
 <paths>
     <!-- Photos taken from the submit-score screen; kept in cache only. -->
     <cache-path name="photos" path="photos/" />
+    <!-- The copy of your data shared from the profile screen. -->
+    <cache-path name="exports" path="exports/" />
 </paths>

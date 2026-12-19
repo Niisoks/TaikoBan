@@ -31,6 +31,8 @@ class OcrSamplesTest {
         val reader = ScoreImageReader(target)
         // Writing the warped panels is slow, so only on request: -e dumpWarped true
         val dumpWarped = InstrumentationRegistry.getArguments().getString("dumpWarped") == "true"
+        val proofSizes = mutableListOf<Int>()
+        val proofMissing = mutableListOf<String>()
         val titles = expected.keys().asSequence()
             .mapNotNull { expected.getJSONObject(it).optJSONObject("screen")?.optString("title") }
             .filter { it.isNotEmpty() }
@@ -68,6 +70,12 @@ class OcrSamplesTest {
                 result is OcrResult.Recognised -> {
                     assertEquals(wantGame, result.gameId)
                     line.append("inliers=${result.inliers}  ")
+                    // The proof picture that would be uploaded: present, small, and a real image.
+                    val proof = result.proof
+                    if (proof == null) proofMissing += file else {
+                        proofSizes += proof.bytes.size
+                        if (android.graphics.BitmapFactory.decodeByteArray(proof.bytes, 0, proof.bytes.size) == null) proofMissing += file
+                    }
                     val fields = exp.getJSONObject("fields")
                     val heldOut = !exp.getBoolean("train")
                     for (key in fields.keys()) {
@@ -101,6 +109,8 @@ class OcrSamplesTest {
             }
             Log.i(TAG, "$line ${took}ms")
         }
+        Log.i(TAG, "proof pictures: ${proofSizes.size}, largest ${proofSizes.maxOrNull()} bytes, average ${proofSizes.average().toInt()}")
+        assertTrue("no usable proof picture for: $proofMissing", proofMissing.isEmpty())
         Log.i(TAG, "screen: $screenCorrect correct, $screenBlank blank, of $screenTotal")
         Log.i(TAG, "fields: $correct correct, $blank blank, ${wrong.size} wrong; held-out $heldOutCorrect/$heldOutTotal; " +
             "missed=$missed falsePositives=$falsePositives")

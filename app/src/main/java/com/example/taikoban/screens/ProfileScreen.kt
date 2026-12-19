@@ -17,7 +17,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -68,8 +71,14 @@ import com.example.taikoban.ui.taiko.festivalGround
 import com.example.taikoban.ui.taiko.label
 import com.example.taikoban.ui.taiko.tileColor
 import com.example.taikoban.viewModels.LocalScoreBoardViewModel
+import com.example.taikoban.viewModels.PrivacyStatus
 import com.example.taikoban.viewModels.SignInStatus
+import com.example.taikoban.ui.common.openUrl
+import com.example.taikoban.ui.common.shareDataExport
+import com.example.taikoban.BuildConfig
 import com.example.taikoban.data.Backend
+import com.example.taikoban.data.DemoMode
+import com.example.taikoban.data.OfflineOnly
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
@@ -144,12 +153,27 @@ fun ProfileScreen(navController: NavController, viewModel: LocalScoreBoardViewMo
                 )
                 PlayerPanel(profile, stats, onRename = viewModel::setName)
                 AccountPanel(viewModel)
+                PendingPanel(viewModel)
+                if (viewModel.isAdmin) {
+                    TaikoPanel(stringResource(R.string.admin), TaikoColors.Don, modifier = Modifier.testTag("adminPanel")) {
+                        TaikoButton(
+                            stringResource(R.string.adminReview),
+                            onClick = { navController.navigate(NavLocation.ADMIN.route) { launchSingleTop = true } },
+                            studded = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("adminReview"),
+                        )
+                    }
+                }
                 RecordsPanel(stats)
                 CrownsPanel(stats)
                 RanksPanel(stats)
                 GenresPanel(stats)
                 BestPlacesPanel(stats, ::openBoard)
                 RecentPlaysPanel(stats, ::openBoard)
+                // Debug builds only, and not while device tests run.
+                if (BuildConfig.DEBUG && (!OfflineOnly.enabled || DemoMode.active)) DemoPanel()
             }
         }
     }
@@ -174,6 +198,9 @@ private fun AccountPanel(viewModel: LocalScoreBoardViewModel) {
                     .fillMaxWidth()
                     .testTag("signOut"),
             )
+            PrivacyControls(viewModel)
+        } else if (DemoMode.active) {
+            TaikoBody(stringResource(R.string.demoNoSignIn), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         } else {
             TaikoBody(stringResource(R.string.signInExplainer), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             TaikoButton(
@@ -201,6 +228,128 @@ private fun AccountPanel(viewModel: LocalScoreBoardViewModel) {
                 )
             }
         }
+        if (BuildConfig.PRIVACY_POLICY_URL.isNotBlank()) {
+            TaikoButton(
+                stringResource(R.string.privacyPolicy),
+                onClick = { openUrl(context, BuildConfig.PRIVACY_POLICY_URL) },
+                color = TaikoColors.Muted,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("privacyPolicy"),
+            )
+        }
+    }
+}
+
+/** Your data rights, for a signed-in account: a copy of what's held about you, and deleting the account. */
+@Composable
+private fun PrivacyControls(viewModel: LocalScoreBoardViewModel) {
+    val context = LocalContext.current
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    TaikoButton(
+        stringResource(R.string.exportData),
+        onClick = { viewModel.exportData { json -> shareDataExport(context, json) } },
+        enabled = viewModel.exportStatus != PrivacyStatus.Working,
+        color = TaikoColors.Teal,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("exportData"),
+    )
+    (viewModel.exportStatus as? PrivacyStatus.Failed)?.let {
+        TaikoBody(stringResource(R.string.exportFailed, it.message), color = TaikoColors.Error, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("exportError"))
+    }
+    if (!confirming) {
+        TaikoButton(
+            stringResource(R.string.deleteAccount),
+            onClick = { confirming = true },
+            color = TaikoColors.Don,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("deleteAccount"),
+        )
+    } else {
+        TaikoBody(stringResource(R.string.deleteAccountAsk), color = TaikoColors.Error, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TaikoButton(
+                stringResource(R.string.deleteAccountYes),
+                onClick = { confirming = false; viewModel.deleteAccount() },
+                enabled = viewModel.deletionStatus != PrivacyStatus.Working,
+                color = TaikoColors.Don,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("deleteAccountConfirm"),
+            )
+            TaikoButton(
+                stringResource(R.string.keepAccount),
+                onClick = { confirming = false },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("deleteAccountCancel"),
+            )
+        }
+    }
+    (viewModel.deletionStatus as? PrivacyStatus.Failed)?.let {
+        TaikoBody(stringResource(R.string.deleteAccountFailed, it.message), color = TaikoColors.Error, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("deleteError"))
+    }
+}
+
+/** Scores whose photo is waiting for an admin, each with a way to take the photo back. Hidden when there are none. */
+@Composable
+private fun PendingPanel(viewModel: LocalScoreBoardViewModel) {
+    val pending = viewModel.pendingScores.value
+    if (pending.isEmpty()) return
+    val songs = viewModel.songs.associateBy { it.uid }
+    TaikoPanel(stringResource(R.string.pendingApproval), TaikoColors.Teal, modifier = Modifier.testTag("pendingPanel")) {
+        TaikoBody(stringResource(R.string.pendingExplainer), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        pending.forEach { saved ->
+            val song = songs[saved.songUid]?.enName ?: saved.songUid
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                TaikoBody(
+                    stringResource(R.string.pendingScore, song, stringResource(saved.score.difficultyLevel.name()), saved.score.points),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TaikoButton(
+                    stringResource(R.string.withdrawPhoto),
+                    onClick = { viewModel.withdrawProof(saved) },
+                    color = TaikoColors.Ka,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("withdraw_${saved.id}"),
+                )
+            }
+        }
+        if (viewModel.withdrawFailed) {
+            TaikoBody(
+                stringResource(R.string.withdrawFailed),
+                color = TaikoColors.Error,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("withdrawError"),
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** Debug builds: runs the app on throwaway data with the placeholder players, never sending anything. */
+@Composable
+private fun DemoPanel() {
+    val context = LocalContext.current
+    val on = DemoMode.active
+    TaikoPanel(stringResource(R.string.demoMode), TaikoColors.Amber, modifier = Modifier.testTag("demoPanel")) {
+        TaikoBody(
+            stringResource(if (on) R.string.demoOnExplainer else R.string.demoOffExplainer),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+        TaikoButton(
+            stringResource(if (on) R.string.demoLeave else R.string.demoEnter),
+            onClick = { DemoMode.switchTo(context, !on) },
+            color = if (on) TaikoColors.Ka else TaikoColors.Amber,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("demoToggle"),
+        )
     }
 }
 

@@ -24,6 +24,8 @@ data class ScoreBoardEntry(
     /** Epoch milliseconds. */
     val submittedAt: Long? = null,
     val verification: Verification = Verification.VERIFIED,
+    /** The score's id on the server, if the server has it (what an admin acts on). Placeholders and unsent scores have none. */
+    val id: String? = null,
 )
 
 /**

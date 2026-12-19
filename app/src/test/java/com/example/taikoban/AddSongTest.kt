@@ -144,11 +144,17 @@ class AddSongTest {
 
     @Test
     fun placeholderPlaysAreAMixOfVerifiedAndNot() {
-        val all = LocalScoreBoardViewModel().scoreBoard.value.flatMap { it.scoreBoardEntries }
+        // Verified only until the "include unverified" toggle is on.
+        fun plays(vm: LocalScoreBoardViewModel) = vm.scoreBoard.value.flatMap { it.scoreBoardEntries }
+        val vm = LocalScoreBoardViewModel()
+        assertTrue(plays(vm).all { it.verification.isVerified })
+        vm.showUnverified(true)
+        val all = plays(vm)
         val unverified = all.count { !it.verification.isVerified }
         assertTrue(unverified in 1 until all.size)
         // Worked out from each play, so it's the same every time.
-        assertEquals(unverified, LocalScoreBoardViewModel().scoreBoard.value.flatMap { it.scoreBoardEntries }.count { !it.verification.isVerified })
+        val again = LocalScoreBoardViewModel().also { it.showUnverified(true) }
+        assertEquals(unverified, plays(again).count { !it.verification.isVerified })
     }
 
     @Test

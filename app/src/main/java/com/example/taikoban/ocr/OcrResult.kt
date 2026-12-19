@@ -47,6 +47,8 @@ sealed class OcrResult {
         val inliers: Int,
         val readings: Map<OcrField, Reading>,
         val screen: ScreenInfo = ScreenInfo(),
+        /** The straightened results panel, small enough to upload as proof of the score. Null if it couldn't be made small enough. */
+        val proof: ProofPhoto? = null,
     ) : OcrResult() {
         val confidentValues: Map<OcrField, Int>
             get() = readings.filterValues { it.confident && it.value != null }.mapValues { it.value.value!! }
@@ -57,6 +59,9 @@ sealed class OcrResult {
 
     data class Failed(val message: String) : OcrResult()
 }
+
+/** An image that proves a score: the results panel only (no background, faces or camera data), as WebP. */
+class ProofPhoto(val bytes: ByteArray)
 
 /** What a results photo gives a song that isn't in the list yet. */
 sealed class NewSongPhoto {

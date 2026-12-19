@@ -43,6 +43,52 @@ file, and a local pre-commit hook blocks commits that contain it.
    insert into private.admins (user_id) values ('<your user id>');
    ```
 
+## Admin review
+
+Approving and declining goes through one Edge Function, `functions/review`: it checks the caller is an
+admin (as the caller, with the same `is_admin()` the database rules use), then sets the verification,
+deletes the proof photo and clears the score's pointer to it. Nothing else can set VERIFIED. Songs:
+approve verifies, decline removes the song. Admins can also correct any score from its leaderboard row
+(`verify` without a photo, `unverify`, `delete`): same function, so redeploy it when it changes.
+
+1. Run `migrations/20261219000000_admin.sql` in the SQL Editor (adds `public.is_admin()`, which the app
+   uses to decide whether to show the review screen; the server still checks every action).
+2. Deploy the function with the JWT check on (the default): `supabase functions deploy review`.
+   It uses the `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` that Supabase sets for
+   every function, so there's nothing to configure and no key to copy anywhere.
+3. Sign in on the app with the admin account: the profile screen then shows an Admin panel.
+
+## Account deletion
+
+`functions/delete-account` deletes the caller's account: their photos (storage files can't be deleted from
+SQL), then the account itself, which cascades to their profile and scores. Songs they added stay, with no
+owner. It only ever deletes the caller (who they are comes from their own sign-in), and needs
+`{"confirm": true}`. Deploy with the JWT check on (the default): `supabase functions deploy delete-account`,
+or paste `functions/delete-account/index.ts` into the dashboard. The app's "Delete my account" button
+calls it.
+
+## Deleting old proof photos (30 days)
+
+`functions/cleanup-photos` deletes photos no admin reviewed within 30 days and leaves those scores
+unverified. Storage files can't be deleted from SQL, so it's an Edge Function. Set it up once (the
+Supabase CLI isn't installed on every machine; the dashboard's Edge Functions page also works):
+
+1. Pick a long random secret (don't put it in the repo) and set it: `supabase secrets set CLEANUP_SECRET=<secret>`.
+2. Deploy without the JWT check (the secret header is the check): `supabase functions deploy cleanup-photos --no-verify-jwt`.
+3. Schedule it daily, in the SQL Editor, with your project ref and the same secret (Database > Extensions:
+   turn on `pg_cron` and `pg_net` first):
+   ```sql
+   select cron.schedule('cleanup-photos', '17 3 * * *', $$
+     select net.http_post(
+       url := 'https://<project ref>.supabase.co/functions/v1/cleanup-photos',
+       headers := '{"x-cron-secret": "<secret>"}'::jsonb
+     );
+   $$);
+   ```
+   (The secret ends up in the cron job in your database, which only you can read. Nothing goes in git.)
+4. Test it by hand once with `curl -X POST -H "x-cron-secret: <secret>" https://<project ref>.supabase.co/functions/v1/cleanup-photos`.
+   It answers `{"removed": 0}` when nothing is old enough.
+
 ## What the rules allow
 
 | | Anyone | Signed in | Admin |

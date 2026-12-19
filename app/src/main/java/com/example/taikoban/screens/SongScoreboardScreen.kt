@@ -47,6 +47,9 @@ import com.example.taikoban.ui.common.getHighestScores
 import com.example.taikoban.ui.common.getHighestScoresOf
 import com.example.taikoban.ui.taiko.TaikoBody
 import com.example.taikoban.ui.taiko.TaikoBubble
+import com.example.taikoban.data.ReviewAction
+import com.example.taikoban.objects.ScoreBoardEntry
+import com.example.taikoban.objects.Verification
 import com.example.taikoban.ui.taiko.TaikoButton
 import com.example.taikoban.ui.taiko.TaikoChip
 import com.example.taikoban.ui.taiko.TaikoColors
@@ -108,6 +111,11 @@ fun SongScoreboardScreen(
             LeaderboardContent(
                 songBoard = songBoard,
                 you = viewModel.localUser,
+                isAdmin = viewModel.isAdmin,
+                moderationProblem = viewModel.moderationProblem,
+                onModerate = viewModel::moderate,
+                includeUnverified = viewModel.includeUnverified,
+                onIncludeUnverified = viewModel::showUnverified,
                 initialDifficulty = initialDifficulty,
                 onSubmit = { difficulty ->
                     navController.navigate(NavLocation.submitScore(songUid, difficulty)) { launchSingleTop = true }
@@ -122,6 +130,11 @@ fun SongScoreboardScreen(
 private fun LeaderboardContent(
     songBoard: ScoreBoardSong,
     you: User,
+    isAdmin: Boolean,
+    moderationProblem: String?,
+    onModerate: (ScoreBoardEntry, ReviewAction) -> Unit,
+    includeUnverified: Boolean,
+    onIncludeUnverified: (Boolean) -> Unit,
     initialDifficulty: DifficultyLevel?,
     onSubmit: (DifficultyLevel) -> Unit,
     modifier: Modifier,
@@ -170,6 +183,13 @@ private fun LeaderboardContent(
                     yourCrownFor = { yourCrowns[it] },
                 )
                 ControllerFilter(controller, onSelect = { controller = it })
+                TaikoChip(
+                    text = stringResource(R.string.includeUnverified),
+                    selected = includeUnverified,
+                    onClick = { onIncludeUnverified(!includeUnverified) },
+                    color = TaikoColors.Teal,
+                    modifier = Modifier.testTag("filter_unverified"),
+                )
             }
         }
         item(key = "yours") {
@@ -199,6 +219,9 @@ private fun LeaderboardContent(
                     modifier = Modifier.testTag("standing_$uid"),
                 ) {
                     PlayDetails(standing)
+                    if (isAdmin && standing.best.id != null) {
+                        AdminActions(standing.best, moderationProblem, onModerate)
+                    }
                 }
             }
         }
@@ -296,6 +319,56 @@ private fun RecordsPanel(board: Leaderboard) {
                     TaikoLabel(board.crownCount(status).toString(), fontSize = 20.sp)
                 }
             }
+        }
+    }
+}
+
+/** For admins: verify the score without a photo, take its verification away, or delete it (after asking). */
+@Composable
+private fun AdminActions(entry: ScoreBoardEntry, problem: String?, onModerate: (ScoreBoardEntry, ReviewAction) -> Unit) {
+    var confirming by rememberSaveable(entry.id) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().testTag("adminActions")) {
+        TaikoBody(stringResource(R.string.adminActions), fontSize = 12.sp, color = TaikoColors.Muted)
+        if (entry.verification == Verification.VERIFIED) {
+            TaikoButton(
+                stringResource(R.string.removeVerification),
+                onClick = { onModerate(entry, ReviewAction.UNVERIFY) },
+                color = TaikoColors.Amber,
+                modifier = Modifier.fillMaxWidth().testTag("adminUnverify"),
+            )
+        } else {
+            TaikoButton(
+                stringResource(R.string.verifyScore),
+                onClick = { onModerate(entry, ReviewAction.VERIFY) },
+                color = TaikoColors.Green,
+                modifier = Modifier.fillMaxWidth().testTag("adminVerify"),
+            )
+        }
+        if (!confirming) {
+            TaikoButton(
+                stringResource(R.string.deleteScore),
+                onClick = { confirming = true },
+                color = TaikoColors.Ka,
+                modifier = Modifier.fillMaxWidth().testTag("adminDelete"),
+            )
+        } else {
+            TaikoBody(stringResource(R.string.deleteScoreAsk), color = TaikoColors.Error, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TaikoButton(
+                    stringResource(R.string.deleteScoreYes),
+                    onClick = { confirming = false; onModerate(entry, ReviewAction.DELETE) },
+                    color = TaikoColors.Don,
+                    modifier = Modifier.weight(1f).testTag("adminDeleteConfirm"),
+                )
+                TaikoButton(
+                    stringResource(R.string.keepScore),
+                    onClick = { confirming = false },
+                    modifier = Modifier.weight(1f).testTag("adminDeleteCancel"),
+                )
+            }
+        }
+        problem?.let {
+            TaikoBody(stringResource(R.string.adminProblem, it), color = TaikoColors.Error, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("moderationProblem"))
         }
     }
 }

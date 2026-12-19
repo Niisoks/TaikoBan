@@ -62,6 +62,7 @@ import com.example.taikoban.ocr.ScoreImageReader
 import com.example.taikoban.ui.taiko.TaikoBody
 import com.example.taikoban.ui.taiko.TaikoBubble
 import com.example.taikoban.ui.taiko.TaikoButton
+import com.example.taikoban.ui.taiko.TaikoChip
 import com.example.taikoban.ui.taiko.TaikoChoice
 import com.example.taikoban.ui.taiko.TaikoColors
 import com.example.taikoban.ui.taiko.TaikoCrown
@@ -157,6 +158,20 @@ fun SubmitScoreScreen(
                 onGallery = photos.gallery,
             )
 
+            // --- Proof: only when the photo could be read and the score can actually be sent ---
+            if (formViewModel.proof != null && scoreBoardViewModel.account.syncs) {
+                TaikoPanel(title = stringResource(R.string.proofTitle), color = TaikoColors.Teal, modifier = Modifier.testTag("proofPanel")) {
+                    TaikoBody(stringResource(R.string.proofExplainer), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                    TaikoChip(
+                        text = stringResource(R.string.proofSend),
+                        selected = formViewModel.sendProof,
+                        onClick = { formViewModel.chooseSendProof(!formViewModel.sendProof) },
+                        color = TaikoColors.Teal,
+                        modifier = Modifier.testTag("sendProof"),
+                    )
+                }
+            }
+
             // --- Song ---
             val song = form.song
             val songPanel = remember { BringIntoViewRequester() }
@@ -245,7 +260,7 @@ fun SubmitScoreScreen(
                     val score = form.toScore() ?: return@TaikoButton
                     // Only the tap that actually closes the form submits, so a double tap can't post twice.
                     if (navController.popBackStack(NavLocation.SUBMIT_SCORE.route, inclusive = true)) {
-                        scoreBoardViewModel.submitScore(form.song!!.uid, score, form.peripheral)
+                        scoreBoardViewModel.submitScore(form.song!!.uid, score, form.peripheral, formViewModel.proofToSend)
                     }
                 },
                 enabled = problems.isEmpty(),

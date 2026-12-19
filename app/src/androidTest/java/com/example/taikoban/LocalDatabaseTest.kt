@@ -3,6 +3,7 @@ package com.example.taikoban
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.taikoban.data.LocalDatabase
+import com.example.taikoban.data.RemoteProfileEntity
 import com.example.taikoban.data.RoomScoreStore
 import com.example.taikoban.data.SavedScore
 import com.example.taikoban.objects.DifficultyLevel
@@ -10,6 +11,7 @@ import com.example.taikoban.objects.PassStatus
 import com.example.taikoban.objects.PeripheralType
 import com.example.taikoban.objects.Score
 import com.example.taikoban.objects.ScoreRank
+import com.example.taikoban.objects.Verification
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -44,5 +46,25 @@ class LocalDatabaseTest {
         store.add(saved("a", 1))
         store.add(saved("a", 99))
         assertEquals(listOf(saved("a", 1)), store.saved().first())
+    }
+
+    @Test
+    fun afterDeletingTheAccountScoresWaitToBeSentAgainAndOthersDataGoes() = runBlocking {
+        val sent = saved("sent", 1).copy(verification = Verification.VERIFIED, synced = true)
+        val waiting = saved("waiting", 2)
+        store.add(sent)
+        store.add(waiting)
+        database.remote().insertProfiles(listOf(RemoteProfileEntity("someone", "Kumo", "DON_CHAN", null, null, null)))
+
+        database.scores().forgetServer()
+        database.remote().deleteScores()
+        database.remote().deleteProfiles()
+
+        // Still on the device, unverified, and ready to go to a new account.
+        assertEquals(
+            listOf(sent.copy(verification = Verification.UNVERIFIED, synced = false), waiting),
+            store.saved().first(),
+        )
+        assertEquals(emptyList<RemoteProfileEntity>(), database.remote().profiles().first())
     }
 }
