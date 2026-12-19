@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
         val requestSync = { SyncScheduler.request(this) }
         scoreBoardViewModel.useScoreStore(RoomScoreStore(database.scores(), onSaved = requestSync))
         scoreBoardViewModel.useSongStore(RoomSongStore(database.songs(), onSaved = requestSync))
-        scoreBoardViewModel.useRemotePlays(RoomRemoteStore(database.remote()).plays())
+        scoreBoardViewModel.useRemoteBoard(RoomRemoteStore(database.remote()).board())
         val backend = Backend.get(this)
         val proofFiles = ProofFiles(this)
         val syncRepository = SyncRepository(backend.api, backend.auth, RoomSyncStore(database, proofFiles), backend.syncStatus)

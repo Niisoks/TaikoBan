@@ -20,6 +20,7 @@ import com.example.taikoban.data.toRemoteProfile
 import com.example.taikoban.data.toRemoteScore
 import com.example.taikoban.data.toRow
 import com.example.taikoban.data.toUser
+import com.example.taikoban.data.RemoteBoard
 import com.example.taikoban.data.RemotePlay
 import com.example.taikoban.objects.DifficultyLevel
 import com.example.taikoban.objects.PassStatus
@@ -292,16 +293,19 @@ class SyncTest {
                 User(id, id, null), submittedAt = 1, verification = verification,
             ),
         )
-        val plays = MutableStateFlow(listOf(play("kumo", Verification.VERIFIED), play("tama", Verification.UNVERIFIED)))
-        vm.useRemotePlays(plays, CoroutineScope(Dispatchers.Unconfined))
+        val plays = MutableStateFlow(RemoteBoard(listOf(play("kumo", Verification.VERIFIED), play("tama", Verification.UNVERIFIED)), downloaded = true))
+        vm.useRemoteBoard(plays, CoroutineScope(Dispatchers.Unconfined))
 
         fun players() = vm.scoreBoard.value.flatMap { it.scoreBoardEntries }.map { it.user.uid }
         assertEquals(listOf(kumo.uid), players())
         assertTrue(players().none { it in placeholderPlayers })
         vm.showUnverified(true)
         assertEquals(listOf("kumo", "tama"), players())
+        // Downloaded, but nobody else has played yet: the boards are really empty, not full of placeholders.
+        plays.value = RemoteBoard(emptyList(), downloaded = true)
+        assertTrue(players().isEmpty())
         // Nothing downloaded (signed out, never synced): the placeholders stay.
-        plays.value = emptyList()
+        plays.value = RemoteBoard(emptyList(), downloaded = false)
         assertTrue(players().any { it in placeholderPlayers })
     }
 

@@ -234,11 +234,17 @@ class RoomSyncStore(private val db: LocalDatabase, private val files: ProofFiles
 /** A downloaded play by someone else, on the song [songUid]. */
 data class RemotePlay(val songUid: String, val entry: ScoreBoardEntry)
 
+/**
+ * Everyone else's downloaded plays. [downloaded] is whether anything has come down from the server at
+ * all (even just profiles): from then on the boards show real players, however few, instead of placeholders.
+ */
+data class RemoteBoard(val plays: List<RemotePlay>, val downloaded: Boolean)
+
 /** Everyone else's downloaded plays, and again whenever they change. */
 class RoomRemoteStore(private val dao: RemoteDao) {
-    fun plays(): Flow<List<RemotePlay>> = combine(dao.scores(), dao.profiles()) { scores, profiles ->
+    fun board(): Flow<RemoteBoard> = combine(dao.scores(), dao.profiles()) { scores, profiles ->
         val users = profiles.associate { it.id to it.toUser() }
-        scores.mapNotNull { row ->
+        val plays = scores.mapNotNull { row ->
             val score = row.toScore() ?: return@mapNotNull null
             RemotePlay(
                 row.songUid,
@@ -252,6 +258,7 @@ class RoomRemoteStore(private val dao: RemoteDao) {
                 ),
             )
         }
+        RemoteBoard(plays, downloaded = scores.isNotEmpty() || profiles.isNotEmpty())
     }
 }
 

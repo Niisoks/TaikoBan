@@ -18,6 +18,7 @@ import com.example.taikoban.data.ReviewAction
 import com.example.taikoban.data.ScoreModeration
 import com.example.taikoban.data.ProofFiles
 import com.example.taikoban.data.ProofWithdrawer
+import com.example.taikoban.data.RemoteBoard
 import com.example.taikoban.data.RemotePlay
 import com.example.taikoban.data.SyncOutcome
 import com.example.taikoban.data.SyncStatus
@@ -231,6 +232,9 @@ class LocalScoreBoardViewModel : ViewModel(){
     /** What was downloaded from the server (other players only). Empty until signed in and synced. */
     private var remotePlays: List<RemotePlay> = emptyList()
 
+    /** Whether anything has been downloaded: then the boards are real players only, however few. */
+    private var remoteDownloaded = false
+
     /** Your scores whose photo is waiting for an admin, newest last. */
     val pendingScores: MutableState<List<SavedScore>> = mutableStateOf(emptyList())
 
@@ -279,13 +283,17 @@ class LocalScoreBoardViewModel : ViewModel(){
     fun useSongStore(store: SongStore, scope: CoroutineScope = viewModelScope) =
         addedSongs.attach(store.saved(), store::add, scope)
 
-    /** Shows what [plays] emits (other players' downloaded plays) in place of the placeholders. Only the first call counts. */
-    fun useRemotePlays(plays: Flow<List<RemotePlay>>, scope: CoroutineScope = viewModelScope) {
+    /**
+     * Shows what [board] emits (other players' downloaded plays) in place of the placeholders, as soon as
+     * anything has been downloaded. Only the first call counts.
+     */
+    fun useRemoteBoard(board: Flow<RemoteBoard>, scope: CoroutineScope = viewModelScope) {
         if (remoteAttached) return
         remoteAttached = true
         scope.launch {
-            plays.collect {
-                remotePlays = it
+            board.collect {
+                remotePlays = it.plays
+                remoteDownloaded = it.downloaded
                 showScores()
             }
         }
@@ -403,7 +411,7 @@ class LocalScoreBoardViewModel : ViewModel(){
         pendingScores.value = yourScores.items.filter { it.verification == Verification.PENDING }
         val yours = yourScores.items.groupBy { it.songUid }
         val added = addedSongs.items.map { ScoreBoardSong(it, mutableListOf()) }
-        val others = if (remotePlays.isEmpty()) othersBoard else downloadedBoard()
+        val others = if (remoteDownloaded) downloadedBoard() else othersBoard
         scoreBoard.value = (others + added).sortedBy { it.song.genre }.map { board ->
             val shown = board.scoreBoardEntries.filter { includeUnverified || it.verification == Verification.VERIFIED }
             val plays = yours[board.song.uid].orEmpty()

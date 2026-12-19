@@ -31,6 +31,10 @@ import com.example.taikoban.data.PendingSong
 import com.example.taikoban.data.ReviewKind
 import com.example.taikoban.objects.DifficultyLevel
 import com.example.taikoban.objects.DifficultyLevel.Companion.name
+import com.example.taikoban.objects.Genre
+import com.example.taikoban.objects.Genre.Companion.getName
+import com.example.taikoban.objects.PassStatus
+import com.example.taikoban.ui.taiko.label
 import com.example.taikoban.ui.NavLocation
 import com.example.taikoban.ui.taiko.TaikoBody
 import com.example.taikoban.ui.taiko.TaikoBubble
@@ -135,8 +139,9 @@ private fun ScoreReview(
             modifier = Modifier.fillMaxWidth(),
         )
         TaikoBody(stringResource(R.string.adminCounts, score.good, score.ok, score.bad), modifier = Modifier.fillMaxWidth())
+        val crown = PassStatus.values().firstOrNull { it.name == score.crown }
         TaikoBody(
-            stringResource(R.string.adminCombo, score.combo, score.drumRoll, (score.gauge * 100).toInt(), score.crown),
+            stringResource(R.string.adminCombo, score.combo, score.drumRoll, (score.gauge * 100).toInt(), crown?.let { stringResource(it.label()) } ?: score.crown),
             modifier = Modifier.fillMaxWidth(),
         )
         DecisionButtons(approveText = R.string.approve, declineText = R.string.decline, enabled = !busy, id = score.id, onReview = onReview)
@@ -147,8 +152,9 @@ private fun ScoreReview(
 private fun SongReview(song: PendingSong, busy: Boolean, onReview: (approve: Boolean) -> Unit) {
     TaikoPanel(song.enName, TaikoColors.Amber, modifier = Modifier.testTag("review_${song.id}")) {
         if (song.jpName.isNotBlank()) TaikoBody(song.jpName, modifier = Modifier.fillMaxWidth())
+        val genre = Genre.values().firstOrNull { it.name == song.genre }
         TaikoBody(
-            stringResource(R.string.adminSongLine, song.artist.ifBlank { "?" }, song.series.ifBlank { "?" }, song.genre),
+            stringResource(R.string.adminSongLine, song.artist.ifBlank { "?" }, song.series.ifBlank { "?" }, genre?.let { stringResource(it.getName()) } ?: song.genre),
             modifier = Modifier.fillMaxWidth(),
         )
         TaikoBody(
