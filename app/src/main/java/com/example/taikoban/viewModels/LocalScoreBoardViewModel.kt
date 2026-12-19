@@ -12,6 +12,9 @@ import com.example.taikoban.data.AuthRepository
 import com.example.taikoban.data.GoogleIdToken
 import com.example.taikoban.data.NoGoogleAccountException
 import com.example.taikoban.data.ProfileSync
+import com.example.taikoban.data.ProofFiles
+import com.example.taikoban.data.ProofWithdrawer
+import com.example.taikoban.data.RemotePlay
 import com.example.taikoban.data.SignInCancelledException
 import com.example.taikoban.data.ProfileStore
 import com.example.taikoban.data.SavedScore
@@ -31,11 +34,14 @@ import com.example.taikoban.objects.Song
 import com.example.taikoban.objects.SongForm
 import com.example.taikoban.objects.toSong
 import com.example.taikoban.objects.User
+import com.example.taikoban.ocr.ProofPhoto
+import com.example.taikoban.objects.Verification
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -89,8 +95,38 @@ class LocalScoreBoardViewModel : ViewModel(){
     val localUser: User
         get() = profileState.value.let { User(account.uid, it.name.trim().ifEmpty { DEFAULT_NAME }, null, it.shownMochi) }
 
-    /** Everyone else's plays: placeholders until there's a backend. */
+    /** Everyone else's plays: placeholders until the first download from the server has anything. */
     private val othersBoard: List<ScoreBoardSong> = generateTestScoreBoard()
+
+    /** What was downloaded from the server (other players only). Empty until signed in and synced. */
+    private var remotePlays: List<RemotePlay> = emptyList()
+
+    /** Your scores whose photo is waiting for an admin, newest last. */
+    val pendingScores: MutableState<List<SavedScore>> = mutableStateOf(emptyList())
+
+    /** True after a withdraw that couldn't be done (offline, say), until the next try. */
+    var withdrawFailed by mutableStateOf(false)
+        private set
+
+    private var proofFiles: ProofFiles? = null
+    private var withdrawer: ProofWithdrawer? = null
+
+    /** Where proof photos are kept until sent, and how a pending one is taken back. Only the first call counts. */
+    fun useProofs(files: ProofFiles, withdrawer: ProofWithdrawer) {
+        if (proofFiles != null) return
+        proofFiles = files
+        this.withdrawer = withdrawer
+    }
+
+    /** Takes back the photo of a pending score; it stays, unverified. */
+    fun withdrawProof(score: SavedScore, scope: CoroutineScope = viewModelScope) {
+        val withdrawer = withdrawer ?: return
+        scope.launch { withdrawFailed = !withdrawer.withdraw(score) }
+    }
+
+    /** Whether other players' unverified scores are ranked. Off by default: verified only. Yours always show. */
+    var includeUnverified by mutableStateOf(false)
+        private set
 
     /** Your scores: saved ones plus any still being saved. */
     private val yourScores = LocalList<SavedScore>({ it.id }, ::showScores)
@@ -112,6 +148,25 @@ class LocalScoreBoardViewModel : ViewModel(){
     /** Same as [useScoreStore], for the songs players add. */
     fun useSongStore(store: SongStore, scope: CoroutineScope = viewModelScope) =
         addedSongs.attach(store.saved(), store::add, scope)
+
+    /** Shows what [plays] emits (other players' downloaded plays) in place of the placeholders. Only the first call counts. */
+    fun useRemotePlays(plays: Flow<List<RemotePlay>>, scope: CoroutineScope = viewModelScope) {
+        if (remoteAttached) return
+        remoteAttached = true
+        scope.launch {
+            plays.collect {
+                remotePlays = it
+                showScores()
+            }
+        }
+    }
+
+    private var remoteAttached = false
+
+    fun showUnverified(include: Boolean) {
+        includeUnverified = include
+        showScores()
+    }
 
     /**
      * Follows [auth]'s account, and keeps the profile on the server while signed in. Only the first
@@ -204,11 +259,14 @@ class LocalScoreBoardViewModel : ViewModel(){
      */
     private fun showScores() {
         val you = localUser
+        pendingScores.value = yourScores.items.filter { it.verification == Verification.PENDING }
         val yours = yourScores.items.groupBy { it.songUid }
         val added = addedSongs.items.map { ScoreBoardSong(it, mutableListOf()) }
-        scoreBoard.value = (othersBoard + added).sortedBy { it.song.genre }.map { board ->
-            val plays = yours[board.song.uid] ?: return@map board
-            board.copy(scoreBoardEntries = (board.scoreBoardEntries + plays.map { it.toEntry(you) }).toMutableList())
+        val others = if (remotePlays.isEmpty()) othersBoard else downloadedBoard()
+        scoreBoard.value = (others + added).sortedBy { it.song.genre }.map { board ->
+            val shown = board.scoreBoardEntries.filter { includeUnverified || it.verification == Verification.VERIFIED }
+            val plays = yours[board.song.uid].orEmpty()
+            board.copy(scoreBoardEntries = (shown + plays.map { it.toEntry(you) }).toMutableList())
         }
         filteredScoreBoard.value = scoreBoard.value
     }
@@ -221,8 +279,12 @@ class LocalScoreBoardViewModel : ViewModel(){
     }
 
     /** Adds [score] for [localUser] to the song with [songUid]. Shows straight away, and saves if there's a store. */
-    fun submitScore(songUid: String, score: Score, peripheral: PeripheralType) {
-        yourScores.add(SavedScore(UUID.randomUUID().toString(), songUid, score, peripheral, System.currentTimeMillis()))
+    fun submitScore(songUid: String, score: Score, peripheral: PeripheralType, proof: ProofPhoto? = null) {
+        val id = UUID.randomUUID().toString()
+        // A photo is only kept if the player is signed in (it can't be sent otherwise) and there's somewhere to keep it.
+        val proofPath = proof?.takeIf { account.syncs }?.let { photo -> proofFiles?.save(id, photo.bytes) }
+        val verification = if (proofPath != null) Verification.PENDING else Verification.UNVERIFIED
+        yourScores.add(SavedScore(id, songUid, score, peripheral, System.currentTimeMillis(), verification, proofPath))
     }
 
     /** Every song, built-in and added. */
@@ -238,9 +300,22 @@ class LocalScoreBoardViewModel : ViewModel(){
         return song
     }
 
+    /** The built-in songs with the downloaded plays on them. */
+    private fun downloadedBoard(): List<ScoreBoardSong> {
+        val bySong = remotePlays.groupBy { it.songUid }
+        return builtInSongs().map { song -> ScoreBoardSong(song, bySong[song.uid].orEmpty().map { it.entry }.toMutableList()) }
+    }
+
     fun generateTestScoreBoard(): List<ScoreBoardSong> {
+        val testScores = TestScores()
+        return builtInSongs()
+            .map { ScoreBoardSong(it, testScores.playsFor(it).toMutableList()) }
+            .sortedBy { it.song.genre }
+    }
+
+    private fun builtInSongs(): List<Song> =
         // Saved scores point at these ids, so never change one.
-        val songs = listOf(
+        listOf(
             Song("rolling-star", "Rolling Star", "ローリンスター", Difficulty(2, 3, 4, 4, 5), "YUI", "", Genre.POP),
             Song("gurenge", "Gurenge", "紅蓮華", Difficulty(1, 3, 4, 5, 5), "LiSA", "", Genre.ANIME),
             Song("senbonzakura", "Senbonzakura", "千本桜", Difficulty(2, 3, 4, 4, 5), "Kurousa-P ft. Hatsune Miku", "", Genre.VOCALOID_MUSIC),
@@ -272,10 +347,4 @@ class LocalScoreBoardViewModel : ViewModel(){
             Song("sousei-no-aquarion", "Sousei no Aquarion", "創聖のアクエリオン", Difficulty(3, 5, 6, 8, 9), "AKINO", "Genesis of Aquarion", Genre.ANIME),
             Song("yuzurenai-negai", "Yuzurenai Negai", "ゆずれない願い", Difficulty(3, 5, 6, 7, 8), "Naomi Tamura", "Magic Knight Rayearth", Genre.ANIME)
         )
-
-        val testScores = TestScores()
-        return songs
-            .map { ScoreBoardSong(it, testScores.playsFor(it).toMutableList()) }
-            .sortedBy { it.song.genre }
-    }
 }

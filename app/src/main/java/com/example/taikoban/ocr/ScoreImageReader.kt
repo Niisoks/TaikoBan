@@ -68,7 +68,7 @@ class ScoreImageReader(private val context: Context) {
         val screen = profile.screenReader
             .read(photoBgr, match.homography!!, panelBgr, numbers.confidentValues, titles, gameFont)
         Log.d(TAG, "${profile.id} inliers=${match.inliers} $readings $screen")
-        return numbers.copy(screen = screen)
+        return numbers.copy(screen = screen, proof = ProofEncoder.encode(warped))
     }
 
     /** For a song that isn't in the list yet: the title bar's picture, for a text reader. Doesn't read the score. */

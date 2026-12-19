@@ -13,7 +13,7 @@ interface ProfileStore {
 
 /** Keeps the profile on this device. */
 class PreferencesProfileStore(context: Context) : ProfileStore {
-    private val preferences = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private val preferences = context.applicationContext.getSharedPreferences(fileName(), Context.MODE_PRIVATE)
 
     override fun load(): Profile = profileFrom { preferences.getString(it, null) }
 
@@ -25,6 +25,9 @@ class PreferencesProfileStore(context: Context) : ProfileStore {
 
     companion object {
         const val FILE = "profile"
+
+        /** The preferences file for this run: your own, the demo's or the tests' (see [DataSpace]). */
+        fun fileName(): String = FILE + DataSpace.suffix
     }
 }
 

@@ -114,6 +114,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.2")
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
+    // Sends saved scores and songs when there is a connection, and refreshes the leaderboards.
+    implementation("androidx.work:work-runtime-ktx:2.8.1")
     ksp("androidx.room:room-compiler:$roomVersion")
     // Reads new song titles off results photos. Bundled model: on the device, works offline.
     implementation("com.google.mlkit:text-recognition-japanese:16.0.1")

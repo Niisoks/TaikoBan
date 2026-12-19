@@ -3,6 +3,7 @@ package com.example.taikoban
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -25,7 +26,7 @@ import org.junit.Test
 
 class AddSongUiTest {
     @get:Rule(order = 0)
-    val keepLocalData = KeepLocalDataRule()
+    val keepLocalData = FreshLocalDataRule()
 
     @get:Rule(order = 1)
     val rule = createAndroidComposeRule<MainActivity>()
@@ -103,6 +104,9 @@ class AddSongUiTest {
         rule.onNodeWithTag("songList").performScrollToNode(hasText("Gurenge"))
         rule.onAllNodesWithText("Gurenge").onFirst().performClick()
         rule.onNodeWithTag("songUnverified").assertDoesNotExist()
+        // Unverified scores are left out until asked for.
+        rule.onAllNodes(hasTagStartingWith("unverified_player"), useUnmergedTree = true).assertCountEquals(0)
+        rule.onNodeWithTag("filter_unverified").performScrollTo().performClick()
         // Rows merge their parts, so look for the mark's description rather than its tag.
         rule.onNodeWithTag("leaderboard").performScrollToNode(hasContentDescription("Unverified", substring = true))
         rule.onAllNodes(hasTagStartingWith("unverified_player"), useUnmergedTree = true).onFirst().assertExists()

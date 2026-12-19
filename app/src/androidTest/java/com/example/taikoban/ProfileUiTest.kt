@@ -36,7 +36,7 @@ import org.junit.Test
 class ProfileUiTest {
 
     @get:Rule(order = 0)
-    val keepLocalData = KeepLocalDataRule()
+    val keepLocalData = FreshLocalDataRule()
 
     @get:Rule(order = 1)
     val rule = createAndroidComposeRule<MainActivity>()

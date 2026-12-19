@@ -20,6 +20,10 @@ data class SavedScore(
     /** Epoch milliseconds. */
     val submittedAt: Long,
     val verification: Verification = Verification.UNVERIFIED,
+    /** The proof photo on this device, waiting to be sent with the score. Gone once it's sent. */
+    val proofPath: String? = null,
+    /** Whether the server has the score. */
+    val synced: Boolean = false,
 ) {
     fun toEntry(owner: User) = ScoreBoardEntry(score, owner, peripheral, submittedAt, verification)
 }

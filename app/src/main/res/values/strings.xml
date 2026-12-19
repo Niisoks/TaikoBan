@@ -86,6 +86,7 @@
     <string name="behindPlayer">%1$d points behind %2$s</string>
     <string name="youAreFirst">Nobody is ahead of you!</string>
     <string name="noScoreYet">You don\'t have a score here yet.</string>
+    <string name="includeUnverified">Include unverified scores</string>
     <string name="noScores">No scores here yet. Be the first!</string>
     <string name="songNotFound">Couldn\'t find that song.</string>
     <string name="positionDescription">Place %1$d</string>
@@ -199,6 +200,20 @@
     <string name="problemAlreadyAdded">%1$s is already in the list</string>
 
     <!-- Account -->
+    <string name="demoMode">Demo mode</string>
+    <string name="demoOffExplainer">Debug builds only. Try the app on throwaway data with the placeholder players. Nothing is sent anywhere and your own scores aren\'t touched. Restarts the app.</string>
+    <string name="demoOnExplainer">You\'re in demo mode: throwaway data, placeholder players, signed out, nothing is sent. Leaving brings back your own data. Restarts the app.</string>
+    <string name="demoEnter">Start demo mode</string>
+    <string name="demoLeave">Leave demo mode</string>
+    <string name="demoNoSignIn">Signing in is off in demo mode.</string>
+    <string name="proofTitle">Proof</string>
+    <string name="proofExplainer">Want an admin to check this score? We send only the straightened results panel from your photo, not the whole picture. Until it\'s checked the score shows as pending. The photo is deleted once it\'s been looked at, after 30 days, or when you take it back.</string>
+    <string name="proofSend">Send the photo for review</string>
+    <string name="pendingApproval">Pending approval</string>
+    <string name="pendingExplainer">These scores are waiting for an admin to look at their photo. Taking the photo back deletes it and leaves the score unverified.</string>
+    <string name="pendingScore">%1$s, %2$s: %3$d points</string>
+    <string name="withdrawPhoto">Take the photo back</string>
+    <string name="withdrawFailed">Couldn\'t take the photo back. Check your connection and try again.</string>
     <string name="account">Account</string>
     <string name="signInWithGoogle">Sign in with Google</string>
     <string name="signInExplainer">Sign in to put your name, mochi and scores on the public leaderboards. We keep an account id, not your email. Everything still works without signing in.</string>

@@ -43,6 +43,28 @@ file, and a local pre-commit hook blocks commits that contain it.
    insert into private.admins (user_id) values ('<your user id>');
    ```
 
+## Deleting old proof photos (30 days)
+
+`functions/cleanup-photos` deletes photos no admin reviewed within 30 days and leaves those scores
+unverified. Storage files can't be deleted from SQL, so it's an Edge Function. Set it up once (the
+Supabase CLI isn't installed on every machine; the dashboard's Edge Functions page also works):
+
+1. Pick a long random secret (don't put it in the repo) and set it: `supabase secrets set CLEANUP_SECRET=<secret>`.
+2. Deploy without the JWT check (the secret header is the check): `supabase functions deploy cleanup-photos --no-verify-jwt`.
+3. Schedule it daily, in the SQL Editor, with your project ref and the same secret (Database > Extensions:
+   turn on `pg_cron` and `pg_net` first):
+   ```sql
+   select cron.schedule('cleanup-photos', '17 3 * * *', $$
+     select net.http_post(
+       url := 'https://<project ref>.supabase.co/functions/v1/cleanup-photos',
+       headers := '{"x-cron-secret": "<secret>"}'::jsonb
+     );
+   $$);
+   ```
+   (The secret ends up in the cron job in your database, which only you can read. Nothing goes in git.)
+4. Test it by hand once with `curl -X POST -H "x-cron-secret: <secret>" https://<project ref>.supabase.co/functions/v1/cleanup-photos`.
+   It answers `{"removed": 0}` when nothing is old enough.
+
 ## What the rules allow
 
 | | Anyone | Signed in | Admin |

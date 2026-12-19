@@ -108,6 +108,8 @@ fun SongScoreboardScreen(
             LeaderboardContent(
                 songBoard = songBoard,
                 you = viewModel.localUser,
+                includeUnverified = viewModel.includeUnverified,
+                onIncludeUnverified = viewModel::showUnverified,
                 initialDifficulty = initialDifficulty,
                 onSubmit = { difficulty ->
                     navController.navigate(NavLocation.submitScore(songUid, difficulty)) { launchSingleTop = true }
@@ -122,6 +124,8 @@ fun SongScoreboardScreen(
 private fun LeaderboardContent(
     songBoard: ScoreBoardSong,
     you: User,
+    includeUnverified: Boolean,
+    onIncludeUnverified: (Boolean) -> Unit,
     initialDifficulty: DifficultyLevel?,
     onSubmit: (DifficultyLevel) -> Unit,
     modifier: Modifier,
@@ -170,6 +174,13 @@ private fun LeaderboardContent(
                     yourCrownFor = { yourCrowns[it] },
                 )
                 ControllerFilter(controller, onSelect = { controller = it })
+                TaikoChip(
+                    text = stringResource(R.string.includeUnverified),
+                    selected = includeUnverified,
+                    onClick = { onIncludeUnverified(!includeUnverified) },
+                    color = TaikoColors.Teal,
+                    modifier = Modifier.testTag("filter_unverified"),
+                )
             }
         }
         item(key = "yours") {

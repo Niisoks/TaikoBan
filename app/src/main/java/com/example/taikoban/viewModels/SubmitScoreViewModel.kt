@@ -12,6 +12,7 @@ import com.example.taikoban.objects.Song
 import com.example.taikoban.objects.ratingFor
 import com.example.taikoban.ocr.OcrField
 import com.example.taikoban.ocr.OcrResult
+import com.example.taikoban.ocr.ProofPhoto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -46,6 +47,21 @@ class SubmitScoreViewModel : ViewModel() {
     /** Same as [fromPhoto], for everything that isn't one of the six numbers. */
     var detailsFromPhoto by mutableStateOf(emptySet<PhotoDetail>())
         private set
+
+    /** The proof picture made from the latest photo that was recognised. Only sent if [sendProof] is on. */
+    var proof by mutableStateOf<ProofPhoto?>(null)
+        private set
+
+    /** Whether the proof picture goes with the score. On for each new photo (the panel says what's sent); the player can turn it off. */
+    var sendProof by mutableStateOf(true)
+        private set
+
+    fun chooseSendProof(send: Boolean) {
+        sendProof = send
+    }
+
+    /** What to attach to the score: the proof picture if there is one and the player chose to send it. */
+    val proofToSend: ProofPhoto? get() = proof.takeIf { sendProof }
 
     private var readJob: Job? = null
 
@@ -169,6 +185,9 @@ class SubmitScoreViewModel : ViewModel() {
             f = f.copy(scoreRank = screen.rank, bestScoreIncrease = screen.bestDelta)
         }
         form = f
+        // A different photo is a different proof, so the choice starts again.
+        proof = (result as? OcrResult.Recognised)?.proof
+        sendProof = proof != null
         fromPhoto = filled
         detailsFromPhoto = details
         photoStatus = PhotoStatus.Done(result, filled.size)

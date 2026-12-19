@@ -26,8 +26,14 @@ import com.example.taikoban.objects.DifficultyLevel
 import com.example.taikoban.data.Backend
 import com.example.taikoban.data.LocalDatabase
 import com.example.taikoban.data.PreferencesProfileStore
+import com.example.taikoban.data.ProofFiles
+import com.example.taikoban.data.ProofRepository
+import com.example.taikoban.data.RoomRemoteStore
+import com.example.taikoban.data.RoomSyncStore
+import com.example.taikoban.data.SyncRepository
 import com.example.taikoban.data.RoomScoreStore
 import com.example.taikoban.data.RoomSongStore
+import com.example.taikoban.data.SyncScheduler
 import com.example.taikoban.screens.ADDED_SONG_UID
 import com.example.taikoban.screens.AddSongScreen
 import com.example.taikoban.screens.CustomiseAvatarScreen
@@ -38,6 +44,8 @@ import com.example.taikoban.screens.SubmitScoreScreen
 import com.example.taikoban.ui.NavLocation
 import com.example.taikoban.ui.common.NoticeDialog
 import com.example.taikoban.viewModels.LocalScoreBoardViewModel
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import org.opencv.android.OpenCVLoader
 
 class MainActivity : ComponentActivity() {
@@ -48,10 +56,23 @@ class MainActivity : ComponentActivity() {
         // Before the first frame, so there's no flash of the default profile.
         scoreBoardViewModel.useProfileStore(PreferencesProfileStore(this))
         val database = LocalDatabase.get(this)
-        scoreBoardViewModel.useScoreStore(RoomScoreStore(database.scores()))
-        scoreBoardViewModel.useSongStore(RoomSongStore(database.songs()))
+        // A new score or song is sent as soon as there's a connection.
+        val requestSync = { SyncScheduler.request(this) }
+        scoreBoardViewModel.useScoreStore(RoomScoreStore(database.scores(), onSaved = requestSync))
+        scoreBoardViewModel.useSongStore(RoomSongStore(database.songs(), onSaved = requestSync))
+        scoreBoardViewModel.useRemotePlays(RoomRemoteStore(database.remote()).plays())
         val backend = Backend.get(this)
+        val proofFiles = ProofFiles(this)
+        scoreBoardViewModel.useProofs(
+            proofFiles,
+            ProofRepository(database.scores(), proofFiles, SyncRepository(backend.api, backend.auth, RoomSyncStore(database, proofFiles))),
+        )
         scoreBoardViewModel.useAuth(backend.auth, backend.profiles)
+        // Signing in, and every launch while signed in, catches up on what's waiting and refreshes the boards.
+        lifecycleScope.launch {
+            backend.auth.account.collect { if (it.syncs) requestSync() }
+        }
+        SyncScheduler.keepFresh(this)
         setContent {
             val navController = rememberNavController()
             // Scoped to the activity, so rotating doesn't throw away submitted scores.
