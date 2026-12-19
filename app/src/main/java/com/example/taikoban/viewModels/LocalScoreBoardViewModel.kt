@@ -39,6 +39,7 @@ import com.example.taikoban.objects.ScoreBoardEntry
 import com.example.taikoban.objects.ScoreBoardSong
 import com.example.taikoban.objects.Song
 import com.example.taikoban.objects.SongForm
+import com.example.taikoban.objects.matching
 import com.example.taikoban.objects.toSong
 import com.example.taikoban.objects.User
 import com.example.taikoban.ocr.ProofPhoto
@@ -71,6 +72,30 @@ class LocalScoreBoardViewModel : ViewModel(){
 
     val scoreBoard: MutableState<List<ScoreBoardSong>> = mutableStateOf(listOf())
     val filteredScoreBoard: MutableState<List<ScoreBoardSong>> = mutableStateOf(listOf())
+
+    /** Whether the song list's search bar is open. */
+    var searchOpen by mutableStateOf(false)
+        private set
+
+    /** What's typed in the search bar; the song list only shows songs that match it. */
+    var searchQuery by mutableStateOf("")
+        private set
+
+    fun openSearch() {
+        searchOpen = true
+    }
+
+    /** Closing the search clears it, so the whole list comes back. */
+    fun closeSearch() {
+        searchOpen = false
+        searchQuery = ""
+        showScores()
+    }
+
+    fun search(query: String) {
+        searchQuery = query
+        showScores()
+    }
 
     val currentGenre: MutableState<Genre> = mutableStateOf(Genre.POP)
     /** A tapped genre waiting to be scrolled to. */
@@ -417,7 +442,7 @@ class LocalScoreBoardViewModel : ViewModel(){
             val plays = yours[board.song.uid].orEmpty()
             board.copy(scoreBoardEntries = (shown + plays.map { it.toEntry(you) }).toMutableList())
         }
-        filteredScoreBoard.value = scoreBoard.value
+        filteredScoreBoard.value = scoreBoard.value.matching(searchQuery)
     }
 
     private companion object {
@@ -494,6 +519,13 @@ class LocalScoreBoardViewModel : ViewModel(){
             Song("ren-ai-circulation", "Ren'ai Circulation", "恋愛サーキュレーション", Difficulty(2, 4, 6, 7, 8), "Kana Hanazawa", "Bakemonogatari", Genre.ANIME),
             Song("snow-halation", "Snow Halation", "スノーハルシネーション", Difficulty(3, 5, 6, 8, 9), "μ's", "Love Live!", Genre.ANIME),
             Song("sousei-no-aquarion", "Sousei no Aquarion", "創聖のアクエリオン", Difficulty(3, 5, 6, 8, 9), "AKINO", "Genesis of Aquarion", Genre.ANIME),
-            Song("yuzurenai-negai", "Yuzurenai Negai", "ゆずれない願い", Difficulty(3, 5, 6, 7, 8), "Naomi Tamura", "Magic Knight Rayearth", Genre.ANIME)
+            Song("yuzurenai-negai", "Yuzurenai Negai", "ゆずれない願い", Difficulty(3, 5, 6, 7, 8), "Naomi Tamura", "Magic Knight Rayearth", Genre.ANIME),
+            // Read off Drum 'n' Fun (Switch) screens. New songs go at the END: the placeholder plays come from one
+            // seeded random sequence, so adding in the middle would change every score after it. Stars are
+            // Easy/Normal/Hard/Extreme; Drum 'n' Fun has no Extreme+. Artists the game doesn't show are "Unknown".
+            Song("kishiryu-sentai-ryuusouja", "Kishiryu Sentai Ryuusouja", "騎士竜戦隊リュウソウジャー", Difficulty(1, 2, 3, 7, null), "Unknown", "", Genre.ANIME),
+            Song("merry-go-round-of-life", "Merry-Go-Round of Life", "人生のメリーゴーランド", Difficulty(4, 4, 4, 7, null), "Joe Hisaishi", "Howl's Moving Castle", Genre.ANIME),
+            Song("a-little-serenade", "A Little Serenade", "アイネクライネナハトムジーク", Difficulty(4, 4, 6, 7, null), "Wolfgang Amadeus Mozart", "", Genre.CLASSICAL),
+            Song("mojipittan-medley", "MOJIPITTAN Medley", "もじぴったんメドレー", Difficulty(4, 4, 3, 7, null), "Unknown", "Kotoba no Puzzle MOJIPITTAN", Genre.GAME_MUSIC)
         )
 }

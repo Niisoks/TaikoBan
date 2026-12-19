@@ -40,3 +40,5 @@ songSelect/
 
 # Song select screen samples for device tests (other people's images, kept local only)
 app/src/androidTest/assets/song-select-samples/
+# Photos of the Switch version, used to build and test the Drum n Fun profiles
+DRUMNFUN TRAINING/

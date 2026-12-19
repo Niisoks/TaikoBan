@@ -251,6 +251,10 @@
     <string name="syncDone">Synced: %1$d sent, %2$d updated</string>
     <string name="syncUpToDate">Already up to date</string>
     <string name="syncFailed">Couldn\'t sync. Will try again when you\'re online.</string>
+    <string name="searchSongs">Search songs</string>
+    <string name="searchSongsHint">Title, artist or series</string>
+    <string name="closeSearch">Close search</string>
+    <string name="noSongsMatch">No songs match that.</string>
     <string name="account">Account</string>
     <string name="signInWithGoogle">Sign in with Google</string>
     <string name="signInExplainer">Sign in (16 and over) to put your name, mochi and scores on the public leaderboards. We keep an account id, not your email. Everything still works without signing in.</string>

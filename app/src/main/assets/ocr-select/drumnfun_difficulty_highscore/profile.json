@@ -1,0 +1,171 @@
+{
+ "name": "Taiko no Tatsujin: Drum 'n' Fun! (Switch), select difficulty (high score layout)",
+ "family": "drumnfun_difficulty",
+ "minInliers": 15,
+ "minVerify": 0.5,
+ "ratio": 0.75,
+ "longEdge": 1600,
+ "verify": [
+  60,
+  290,
+  710,
+  410
+ ],
+ "jpTitle": [
+  40,
+  52,
+  750,
+  73
+ ],
+ "title": [
+  40,
+  78,
+  750,
+  125
+ ],
+ "subtitle": [
+  40,
+  128,
+  750,
+  160
+ ],
+ "slots": [
+  {
+   "level": "EASY",
+   "card": [
+    45,
+    255,
+    195,
+    535
+   ],
+   "dots": [
+    55,
+    477,
+    172,
+    495
+   ],
+   "number": [
+    122,
+    445,
+    150,
+    481
+   ]
+  },
+  {
+   "level": "MEDIUM",
+   "card": [
+    215,
+    255,
+    365,
+    535
+   ],
+   "dots": [
+    225,
+    478,
+    350,
+    498
+   ],
+   "number": [
+    290,
+    447,
+    322,
+    483
+   ]
+  },
+  {
+   "level": "HARD",
+   "card": [
+    385,
+    255,
+    535,
+    535
+   ],
+   "dots": [
+    397,
+    483,
+    525,
+    504
+   ],
+   "number": [
+    462,
+    452,
+    496,
+    488
+   ]
+  },
+  {
+   "level": "EXTREME",
+   "card": [
+    555,
+    255,
+    705,
+    535
+   ],
+   "dots": [
+    572,
+    492,
+    705,
+    513
+   ],
+   "number": [
+    634,
+    458,
+    672,
+    496
+   ]
+  }
+ ],
+ "features": [
+  [
+   70,
+   295,
+   175,
+   400
+  ],
+  [
+   240,
+   295,
+   350,
+   400
+  ],
+  [
+   410,
+   295,
+   520,
+   400
+  ],
+  [
+   585,
+   295,
+   695,
+   400
+  ]
+ ],
+ "genrePatches": [
+  [
+   40,
+   18,
+   310,
+   40
+  ]
+ ],
+ "genreColours": {
+  "ANIME": [
+   206,
+   145,
+   69
+  ],
+  "GAME_MUSIC": [
+   147,
+   130,
+   209
+  ],
+  "CLASSICAL": [
+   184,
+   168,
+   83
+  ]
+ },
+ "maxGenreDistance": 60,
+ "id": "drumnfun_difficulty_highscore"
+}

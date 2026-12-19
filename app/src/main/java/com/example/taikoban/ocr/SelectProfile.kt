@@ -33,6 +33,8 @@ class SelectProfile(
     val subtitle: Rect,
     val slots: List<SelectSlot>,
     val genrePatches: List<Rect>,
+    /** Profiles that are layouts of the same screen share a family; the reader picks the layout among them by matched points. */
+    val family: String?,
     /** Panel colour (RGB) per genre, measured on captures. Genres not seen yet are missing. */
     val genreColours: Map<Genre, DoubleArray>,
     val maxGenreDistance: Double,
@@ -91,6 +93,7 @@ class SelectProfile(
                 title = json.getJSONArray("title").rect(),
                 subtitle = json.getJSONArray("subtitle").rect(),
                 slots = slots,
+                family = json.optString("family").ifEmpty { null },
                 genrePatches = json.getJSONArray("genrePatches").let { arr -> (0 until arr.length()).map { arr.getJSONArray(it).rect() } },
                 genreColours = colours,
                 maxGenreDistance = json.getDouble("maxGenreDistance"),

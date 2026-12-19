@@ -16,7 +16,8 @@ import numpy as np
 
 ROOT = os.path.join('app', 'src', 'main', 'assets', 'ocr-select')
 SAMPLES = os.path.join('app', 'src', 'androidTest', 'assets', 'song-select-samples')
-SCREEN_PROFILE = {'arcade': 'nijiiro', 'dnflist': 'drumnfun_list', 'rflist': 'rhythmfest_list'}
+SCREEN_PROFILE = {'arcade': 'nijiiro', 'dnflist': 'drumnfun_list', 'rflist': 'rhythmfest_list',
+                  'dnfdifficulty': 'drumnfun_difficulty', 'dnfdifficultyhs': 'drumnfun_difficulty_highscore'}
 
 orb = cv2.ORB_create(nfeatures=6000)
 matcher = cv2.BFMatcher(cv2.NORM_HAMMING)
@@ -117,6 +118,10 @@ def main():
             totals['screen'][1] += want is not None
             continue
         v, inl, pid, h = max(found)
+        # Layouts of one screen (same `family`) share card art: the one the photo really has matches more points.
+        family = profiles[pid].get('family')
+        if family:
+            v, inl, pid, h = max((f for f in found if profiles[f[2]].get('family') == family), key=lambda f: f[1])
         totals['screen'][0] += pid == want
         totals['screen'][1] += want is not None
         p = profiles[pid]

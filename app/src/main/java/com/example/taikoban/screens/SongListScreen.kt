@@ -19,7 +19,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.style.TextAlign
+import com.example.taikoban.ui.taiko.TaikoBody
+import com.example.taikoban.ui.taiko.TaikoBubble
+import com.example.taikoban.ui.taiko.TaikoColors
+import com.example.taikoban.ui.taiko.TaikoIconButton
+import com.example.taikoban.ui.taiko.TaikoTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -80,6 +92,40 @@ private val LastSection = 190.dp
 /** How far a finger has to travel one way before the tabs react, so small wobbles don't flap them. */
 private val RevealDistance = 8.dp
 
+/** Room for the search field and its close button. */
+private val SearchBarHeight = 64.dp
+
+/** The field to type in, and a button to close it (which also brings the whole list back). */
+@Composable
+private fun SearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .widthIn(max = 560.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        TaikoTextField(
+            value = query,
+            onValueChange = onQuery,
+            placeholder = stringResource(R.string.searchSongsHint),
+            modifier = Modifier
+                .weight(1f)
+                .focusRequester(focus)
+                .testTag("songListSearch"),
+        )
+        TaikoIconButton(
+            icon = Icons.Default.Close,
+            description = stringResource(R.string.closeSearch),
+            onClick = onClose,
+            modifier = Modifier.testTag("closeSearch"),
+        )
+    }
+}
+
 /** Keeps cards card shaped in landscape and on tablets. */
 private val MaxCardWidth = 480.dp
 
@@ -121,6 +167,8 @@ fun SongListScreen(navController: NavController, viewModel: LocalScoreBoardViewM
     }
     val snapBehavior = rememberSnapFlingBehavior(snapProvider)
     val coroutine = rememberCoroutineScope()
+    // Back closes the search first, and only then leaves the page.
+    BackHandler(enabled = viewModel.searchOpen) { viewModel.closeSearch() }
     var tabsRevealed by remember { mutableStateOf(false) }
     val revealPx = with(density) { RevealDistance.toPx() }
     val tabsScroll = remember(revealPx) { TabsScroll(revealPx) { tabsRevealed = it } }
@@ -171,8 +219,10 @@ fun SongListScreen(navController: NavController, viewModel: LocalScoreBoardViewM
                 .fillMaxWidth()
                 .clipToBounds()
         ) {
+            val searching = viewModel.searchOpen
             val tabsHeight = filterListHeight()
-            val listTop = tabsHeight + 6.dp
+            // The search bar takes the tabs' place at the top while it's open.
+            val listTop = (if (searching) SearchBarHeight else tabsHeight) + 6.dp
             // Enough space after the last song for its genre to scroll all the way up.
             val endSpace = maxOf(maxHeight - listTop - LastSection, DrumRoom)
 
@@ -189,6 +239,13 @@ fun SongListScreen(navController: NavController, viewModel: LocalScoreBoardViewM
                 horizontalAlignment = Alignment.CenterHorizontally,
                 flingBehavior = snapBehavior
             ) {
+                if (rows.isEmpty() && searching) {
+                    item(key = "noMatch") {
+                        TaikoBubble(Modifier.testTag("noSongsMatch")) {
+                            TaikoBody(stringResource(R.string.noSongsMatch), textAlign = TextAlign.Center)
+                        }
+                    }
+                }
                 items(
                     items = rows,
                     key = { it.key },
@@ -210,24 +267,48 @@ fun SongListScreen(navController: NavController, viewModel: LocalScoreBoardViewM
 
             TaikoGenreFade(viewModel.currentGenre.value, listTop, Modifier.align(Alignment.TopCenter))
 
-            FilterList(
-                current = viewModel.currentGenre.value,
-                revealed = tabsRevealed,
-                onSelect = {
-                    selectedGenre.value = it
-                    tabsRevealed = false // picked one, so tuck the rest away again
-                },
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
+            if (searching) {
+                SearchBar(
+                    query = viewModel.searchQuery,
+                    onQuery = viewModel::search,
+                    onClose = viewModel::closeSearch,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            } else {
+                FilterList(
+                    current = viewModel.currentGenre.value,
+                    revealed = tabsRevealed,
+                    onSelect = {
+                        selectedGenre.value = it
+                        tabsRevealed = false // picked one, so tuck the rest away again
+                    },
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+            }
 
-            TaikoDrumButton(
-                icon = Icons.Default.Add,
-                description = stringResource(R.string.submitScoreAction),
-                onClick = { navController.navigate(NavLocation.submitScore()) { launchSingleTop = true } },
-                modifier = Modifier
+            Column(
+                Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(16.dp)
-            )
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (!searching) {
+                    TaikoDrumButton(
+                        icon = Icons.Default.Search,
+                        description = stringResource(R.string.searchSongs),
+                        onClick = viewModel::openSearch,
+                        shell = TaikoColors.Ka,
+                        size = 56.dp,
+                        modifier = Modifier.testTag("searchButton"),
+                    )
+                }
+                TaikoDrumButton(
+                    icon = Icons.Default.Add,
+                    description = stringResource(R.string.submitScoreAction),
+                    onClick = { navController.navigate(NavLocation.submitScore()) { launchSingleTop = true } },
+                )
+            }
         }
     }
 }

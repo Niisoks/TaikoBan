@@ -42,6 +42,9 @@ class AddSongUiTest {
     private fun openAddSongFromSearch(query: String) {
         rule.onNodeWithContentDescription("Submit score").performClick()
         rule.onNodeWithTag("songSearch").performTextInput(query)
+        // The results list fills in a beat after the typing and moves the button, so a click straight away can miss
+        // (same race as the sleep in SubmitScoreUiTest).
+        Thread.sleep(1000)
         rule.onNodeWithTag("addSong").performScrollTo().performClick()
     }
 
@@ -95,6 +98,8 @@ class AddSongUiTest {
     fun aSongAlreadyInTheListCantBeAdded() {
         openAddSongFromSearch("Gurenge")
         fillTheRest()
+        // The message follows the typing by a beat, and on a cold start (the first run after an install) a long one.
+        rule.waitUntil(timeoutMillis = 10_000) { rule.onAllNodesWithText("Gurenge is already in the list").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Gurenge is already in the list").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("addSongButton").performScrollTo().assertIsNotEnabled()
     }

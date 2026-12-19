@@ -1,6 +1,8 @@
 package com.example.taikoban
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
@@ -11,12 +13,15 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import com.example.taikoban.objects.Genre
+import com.example.taikoban.viewModels.LocalScoreBoardViewModel
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -116,5 +121,40 @@ class SongListUiTest {
         rule.onNodeWithContentDescription("Back").performClick()
         rule.waitForIdle()
         assertCurrent(Genre.ANIME)
+    }
+
+    @Test
+    fun searchingNarrowsTheListAndClosingBringsItBack() {
+        rule.onNodeWithTag("searchButton").performClick()
+        rule.onNodeWithTag("songListSearch").performTextInput("gurenge")
+        // What the list is built from narrows to the one song. (The test's semantics tree keeps the old rows
+        // around for a while after a filter, so this checks the list itself, and the screen is checked below.)
+        val vm = ViewModelProvider(rule.activity)[LocalScoreBoardViewModel::class.java]
+        rule.waitUntil(timeoutMillis = 5_000) { vm.filteredScoreBoard.value.map { it.song.enName } == listOf("Gurenge") }
+        rule.onAllNodesWithText("Gurenge").onFirst().assertIsDisplayed()
+        // The genre tabs make way for the search bar, and the add button stays.
+        rule.onNodeWithTag("genre_POP").assertDoesNotExist()
+
+        rule.onNodeWithTag("closeSearch").performClick()
+        rule.onNodeWithTag("songListSearch").assertDoesNotExist()
+        rule.onNodeWithTag("songList").performScrollToNode(hasText("Rolling Star"))
+        rule.onNodeWithTag("genre_POP").assertExists()
+    }
+
+    @Test
+    fun aSearchWithNothingInItSaysSo() {
+        rule.onNodeWithTag("searchButton").performClick()
+        rule.onNodeWithTag("songListSearch").performTextInput("zzzzzz")
+        rule.onNodeWithTag("noSongsMatch").assertIsDisplayed()
+    }
+
+    @Test
+    fun backClosesTheSearchBeforeLeaving() {
+        rule.onNodeWithTag("searchButton").performClick()
+        rule.onNodeWithTag("songListSearch").performTextInput("gurenge")
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        rule.onNodeWithTag("songListSearch").assertDoesNotExist()
+        rule.onNodeWithTag("songList").assertIsDisplayed()
     }
 }

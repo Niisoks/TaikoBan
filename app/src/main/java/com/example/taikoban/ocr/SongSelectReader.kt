@@ -56,9 +56,12 @@ class SongSelectReader(private val context: Context) {
         Imgproc.cvtColor(photo, gray, Imgproc.COLOR_RGBA2GRAY)
         val features = locator.features(gray)
         // Versions share card art, so a photo can match more than one: the best lined-up wins.
-        val (profile, match) = all.map { it to locator.match(it, features) }
-            .filter { it.second.homography != null }
-            .maxByOrNull { it.second.verify } ?: return null
+        val candidates = all.map { it to locator.match(it, features) }.filter { it.second.homography != null }
+        val first = candidates.maxByOrNull { it.second.verify } ?: return null
+        // Layouts of one screen (the same family) share card art too: the one the photo really has matches more points.
+        val (profile, match) = first.first.family
+            ?.let { family -> candidates.filter { it.first.family == family }.maxByOrNull { it.second.inliers } }
+            ?: first
         val panel = locator.warp(photo, profile, match.homography!!)
         Log.d(TAG, "${profile.id} inliers=${match.inliers} verify=${"%.2f".format(match.verify)}")
 

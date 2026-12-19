@@ -31,6 +31,14 @@ def slots(levels, x0, pitch, width, card_y, dots, number):
     return out
 
 
+def fit_slots(base, dots, numbers):
+    """Replaces each slot's star row and number boxes (for references that are slightly tilted)."""
+    for slot, d, n in zip(base, dots, numbers):
+        slot['dots'] = list(d)
+        slot['number'] = list(n)
+    return base
+
+
 PROFILES = {
     # Arcade (Nijiiro): the difficulty select panel. Bandai Namco's press screenshot (800x450),
     # scaled to 1280x720 so the panel coordinates match 720p captures.
@@ -62,6 +70,47 @@ PROFILES = {
         # Box border colours (RGB), measured with select_check.py --measure.
         'genreColours': {'ANIME': [252, 153, 0], 'VARIETY': [138, 211, 31], 'CLASSICAL': [205, 160, 17],
                          'GAME_MUSIC': [156, 116, 187], 'NAMCO_ORIGINAL': [250, 88, 16]},
+        'maxGenreDistance': 60,
+    },
+    # Switch, Drum 'n' Fun: the Select Difficulty screen (1280x720 capture). The chosen card grows and glows,
+    # so the star rows get some room above and below, and matching uses the heading and the card art.
+    'drumnfun_difficulty': {
+        'name': "Taiko no Tatsujin: Drum 'n' Fun! (Switch), select difficulty",
+        'family': 'drumnfun_difficulty',  # the same screen in another layout: see select_check.py
+        'reference': ('dnf_difficulty.jpg', (1280, 720), (30, 30, 775, 645)),
+        'minInliers': 15, 'minVerify': 0.5, 'ratio': 0.75, 'longEdge': 1600,
+        'verify': [62, 310, 700, 430],  # the four difficulty cards' art (the heading's background moves)
+        'jpTitle': [40, 112, 725, 132],
+        'title': [40, 133, 725, 178],
+        'subtitle': [40, 182, 725, 210],
+        'slots': slots(LEVELS4, 62, 169, 138, (255, 545), dots=(6, 486, 126, 510), number=(68, 464, 94, 492)),
+        'features': [[18, 8, 248, 42], [70, 310, 190, 430], [240, 310, 360, 430], [410, 310, 530, 430], [578, 310, 698, 430]],
+        'genrePatches': [[100, 74, 290, 102]],
+        'genreColours': {'GAME_MUSIC': [170, 127, 194]},
+        'maxGenreDistance': 60,
+    },
+    # Switch, Drum 'n' Fun: the Select Difficulty screen with the High score panel on the left, from a phone
+    # photo flattened to 1280x720. Only the middle panel is kept (no player name or scores in the reference).
+    # The chosen card sits a little lower and bigger, so the star row is read over a taller band.
+    'drumnfun_difficulty_highscore': {
+        'name': "Taiko no Tatsujin: Drum 'n' Fun! (Switch), select difficulty (high score layout)",
+        'family': 'drumnfun_difficulty',
+        'reference': ('dnf_difficulty_highscore.png', (1280, 720), (230, 90, 992, 675)),
+        'minInliers': 15, 'minVerify': 0.5, 'ratio': 0.75, 'longEdge': 1600,
+        'verify': [60, 290, 710, 410],  # the four difficulty cards' art
+        'jpTitle': [40, 52, 750, 73],
+        'title': [40, 78, 750, 125],
+        'subtitle': [40, 128, 750, 160],
+        # The flattened reference tilts a little, so each card's star row and number sit a few pixels lower than the last.
+        'slots': fit_slots(
+            slots(LEVELS4, 45, 170, 150, (255, 535), dots=(13, 484, 133, 500), number=(64, 445, 100, 482)),
+            dots=[(55, 477, 172, 495), (225, 478, 350, 498), (397, 483, 525, 504), (572, 492, 705, 513)],
+            numbers=[(122, 445, 150, 481), (290, 447, 322, 483), (462, 452, 496, 488), (634, 458, 672, 496)],
+        ),
+        'features': [[70, 295, 175, 400], [240, 295, 350, 400], [410, 295, 520, 400], [585, 295, 695, 400]],
+        'genrePatches': [[40, 18, 310, 40]],
+        # Header bar colours (RGB), measured with select_check.py --measure.
+        'genreColours': {'ANIME': [206, 145, 69], 'GAME_MUSIC': [147, 130, 209], 'CLASSICAL': [184, 168, 83]},
         'maxGenreDistance': 60,
     },
     # Switch / PC, Rhythm Festival: the highlighted song in the song list (English, 1280x720 capture).
