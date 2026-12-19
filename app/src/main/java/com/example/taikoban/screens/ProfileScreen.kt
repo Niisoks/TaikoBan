@@ -148,6 +148,18 @@ fun ProfileScreen(navController: NavController, viewModel: LocalScoreBoardViewMo
                 PlayerPanel(profile, stats, onRename = viewModel::setName)
                 AccountPanel(viewModel)
                 PendingPanel(viewModel)
+                if (viewModel.isAdmin) {
+                    TaikoPanel(stringResource(R.string.admin), TaikoColors.Don, modifier = Modifier.testTag("adminPanel")) {
+                        TaikoButton(
+                            stringResource(R.string.adminReview),
+                            onClick = { navController.navigate(NavLocation.ADMIN.route) { launchSingleTop = true } },
+                            studded = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("adminReview"),
+                        )
+                    }
+                }
                 RecordsPanel(stats)
                 CrownsPanel(stats)
                 RanksPanel(stats)

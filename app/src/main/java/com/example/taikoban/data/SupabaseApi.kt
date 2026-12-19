@@ -10,7 +10,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /** An HTTP response: [code] and the body as text. */
-data class HttpResult(val code: Int, val body: String) {
+data class HttpResult(val code: Int, val body: String, val bytes: ByteArray = ByteArray(0)) {
     val ok: Boolean get() = code in 200..299
 }
 
@@ -85,6 +85,27 @@ open class SupabaseApi(private val url: String, private val publishableKey: Stri
         if (!result.ok && result.code != 404 && !result.body.contains("not_found")) throw failure(result)
     }
 
+    /** A stored file's bytes, or null if there's no such file. Needs the rules to let this account read it. */
+    open suspend fun downloadObject(bucket: String, path: String, accessToken: String): ByteArray? {
+        val result = exchange("GET", "/storage/v1/object/authenticated/$bucket/$path", null, JSON, accessToken, emptyMap())
+        if (result.code == 404 || result.body.contains("not_found")) return null
+        if (!result.ok) throw failure(result)
+        return result.bytes
+    }
+
+    /** Calls the database function [name] and returns what it answered (JSON text, like `true`). */
+    open suspend fun rpcResult(name: String, arguments: JSONObject, accessToken: String): String {
+        val result = request("POST", "/rest/v1/rpc/$name", arguments.toString(), accessToken, emptyMap())
+        if (!result.ok) throw failure(result)
+        return result.body
+    }
+
+    /** Calls the Edge Function [name]. Its error message is in the exception when it refuses. */
+    open suspend fun callFunction(name: String, body: JSONObject, accessToken: String) {
+        val result = request("POST", "/functions/v1/$name", body.toString(), accessToken, emptyMap())
+        if (!result.ok) throw failure(result)
+    }
+
     /** Calls the database function [name] with [arguments]. */
     open suspend fun rpc(name: String, arguments: JSONObject, accessToken: String) {
         val result = request("POST", "/rest/v1/rpc/$name", arguments.toString(), accessToken, emptyMap())
@@ -99,7 +120,7 @@ open class SupabaseApi(private val url: String, private val publishableKey: Stri
     private fun failure(result: HttpResult): BackendException {
         val message = runCatching {
             val o = JSONObject(result.body)
-            o.optString("msg").ifBlank { o.optString("message") }.ifBlank { o.optString("error_description") }
+            o.optString("msg").ifBlank { o.optString("message") }.ifBlank { o.optString("error_description") }.ifBlank { o.optString("error") }
         }.getOrNull().orEmpty().ifBlank { "HTTP ${result.code}" }
         return BackendException(message, result.code)
     }
@@ -134,7 +155,8 @@ open class SupabaseApi(private val url: String, private val publishableKey: Stri
                 }
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                HttpResult(code, stream?.bufferedReader()?.use { it.readText() }.orEmpty())
+                val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+                HttpResult(code, String(bytes, Charsets.UTF_8), bytes)
             } finally {
                 connection.disconnect()
             }

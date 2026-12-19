@@ -161,6 +161,10 @@ interface ScoreDao {
     @Query("UPDATE scores SET synced = 1, verification = :verification, proofPath = NULL WHERE id = :id")
     suspend fun markSynced(id: String, verification: String)
 
+    /** A score the server no longer has. */
+    @Query("DELETE FROM scores WHERE id = :id AND synced = 1")
+    suspend fun deleteSynced(id: String)
+
     /** The proof photo was taken back: the score stays, unverified. */
     @Query("UPDATE scores SET verification = 'UNVERIFIED', proofPath = NULL WHERE id = :id")
     suspend fun withdrawProof(id: String)
@@ -206,6 +210,12 @@ interface RemoteDao {
 
     @Query("SELECT * FROM remote_profiles")
     fun profiles(): Flow<List<RemoteProfileEntity>>
+
+    @Query("UPDATE remote_scores SET verification = :verification WHERE id = :id")
+    suspend fun setVerification(id: String, verification: String)
+
+    @Query("DELETE FROM remote_scores WHERE id = :id")
+    suspend fun delete(id: String)
 
     @Query("DELETE FROM remote_scores")
     suspend fun deleteScores()

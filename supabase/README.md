@@ -43,6 +43,21 @@ file, and a local pre-commit hook blocks commits that contain it.
    insert into private.admins (user_id) values ('<your user id>');
    ```
 
+## Admin review
+
+Approving and declining goes through one Edge Function, `functions/review`: it checks the caller is an
+admin (as the caller, with the same `is_admin()` the database rules use), then sets the verification,
+deletes the proof photo and clears the score's pointer to it. Nothing else can set VERIFIED. Songs:
+approve verifies, decline removes the song. Admins can also correct any score from its leaderboard row
+(`verify` without a photo, `unverify`, `delete`): same function, so redeploy it when it changes.
+
+1. Run `migrations/20261219000000_admin.sql` in the SQL Editor (adds `public.is_admin()`, which the app
+   uses to decide whether to show the review screen; the server still checks every action).
+2. Deploy the function with the JWT check on (the default): `supabase functions deploy review`.
+   It uses the `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` that Supabase sets for
+   every function, so there's nothing to configure and no key to copy anywhere.
+3. Sign in on the app with the admin account: the profile screen then shows an Admin panel.
+
 ## Deleting old proof photos (30 days)
 
 `functions/cleanup-photos` deletes photos no admin reviewed within 30 days and leaves those scores

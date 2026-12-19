@@ -9,6 +9,7 @@ enum class NavLocation(val route: String) {
     SONG_LIST("songList"),
     PROFILE("profile"),
     CUSTOMISE("customiseAvatar"),
+    ADMIN("admin"),
     SUBMIT_SCORE("submitScore?songUid={songUid}&difficulty={difficulty}"),
     ADD_SONG("addSong?title={title}&photo={photo}");
 

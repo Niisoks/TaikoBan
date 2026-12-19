@@ -25,7 +25,7 @@ data class SavedScore(
     /** Whether the server has the score. */
     val synced: Boolean = false,
 ) {
-    fun toEntry(owner: User) = ScoreBoardEntry(score, owner, peripheral, submittedAt, verification)
+    fun toEntry(owner: User) = ScoreBoardEntry(score, owner, peripheral, submittedAt, verification, id.takeIf { synced })
 }
 
 /** Somewhere the player's own scores are kept. The device's copy is the one the app shows. */

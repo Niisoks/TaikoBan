@@ -205,6 +205,7 @@ class RoomRemoteStore(private val dao: RemoteDao) {
                     type = PeripheralType.values().firstOrNull { it.name == row.peripheral } ?: PeripheralType.UNKNOWN,
                     submittedAt = row.submittedAt,
                     verification = Verification.values().firstOrNull { it.name == row.verification } ?: Verification.UNVERIFIED,
+                    id = row.id,
                 ),
             )
         }

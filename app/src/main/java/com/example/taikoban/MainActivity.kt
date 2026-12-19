@@ -23,6 +23,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.taikoban.objects.DifficultyLevel
+import com.example.taikoban.data.AdminRepository
+import com.example.taikoban.data.RoomModerationStore
+import com.example.taikoban.data.ScoreModeration
 import com.example.taikoban.data.Backend
 import com.example.taikoban.data.LocalDatabase
 import com.example.taikoban.data.PreferencesProfileStore
@@ -36,6 +39,7 @@ import com.example.taikoban.data.RoomSongStore
 import com.example.taikoban.data.SyncScheduler
 import com.example.taikoban.screens.ADDED_SONG_UID
 import com.example.taikoban.screens.AddSongScreen
+import com.example.taikoban.screens.AdminScreen
 import com.example.taikoban.screens.CustomiseAvatarScreen
 import com.example.taikoban.screens.ProfileScreen
 import com.example.taikoban.screens.SongListScreen
@@ -67,6 +71,9 @@ class MainActivity : ComponentActivity() {
             proofFiles,
             ProofRepository(database.scores(), proofFiles, SyncRepository(backend.api, backend.auth, RoomSyncStore(database, proofFiles))),
         )
+        val admin = AdminRepository(backend.api, backend.auth)
+        scoreBoardViewModel.useAdminCheck(admin::isAdmin)
+        scoreBoardViewModel.useModeration(ScoreModeration(admin, RoomModerationStore(database)))
         scoreBoardViewModel.useAuth(backend.auth, backend.profiles)
         // Signing in, and every launch while signed in, catches up on what's waiting and refreshes the boards.
         lifecycleScope.launch {
@@ -88,6 +95,7 @@ class MainActivity : ComponentActivity() {
                         composable(NavLocation.SONG_LIST.route){ SongListScreen(navController, viewModel) }
                         composable(NavLocation.PROFILE.route){ ProfileScreen(navController, viewModel) }
                         composable(NavLocation.CUSTOMISE.route){ CustomiseAvatarScreen(navController, viewModel) }
+                        composable(NavLocation.ADMIN.route){ AdminScreen(navController, viewModel, admin) }
                         composable(
                             NavLocation.SCOREBOARD.route,
                             arguments = listOf(

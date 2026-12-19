@@ -12,6 +12,8 @@ import com.example.taikoban.data.AuthRepository
 import com.example.taikoban.data.GoogleIdToken
 import com.example.taikoban.data.NoGoogleAccountException
 import com.example.taikoban.data.ProfileSync
+import com.example.taikoban.data.ReviewAction
+import com.example.taikoban.data.ScoreModeration
 import com.example.taikoban.data.ProofFiles
 import com.example.taikoban.data.ProofWithdrawer
 import com.example.taikoban.data.RemotePlay
@@ -85,6 +87,45 @@ class LocalScoreBoardViewModel : ViewModel(){
     /** How the last sign-in attempt went, for the profile screen. */
     var signInStatus by mutableStateOf<SignInStatus>(SignInStatus.Idle)
         private set
+
+    /** Whether the server says this account is an admin. Only decides whether the review screen is offered. */
+    var isAdmin by mutableStateOf(false)
+        private set
+
+    private var adminCheck: (suspend () -> Boolean)? = null
+    private var moderation: ScoreModeration? = null
+
+    /** Why the last admin action on a score didn't go through, until the next one. */
+    var moderationProblem by mutableStateOf<String?>(null)
+        private set
+
+    /** How an admin verifies, unverifies or deletes a score from the leaderboard. Only the first call counts. */
+    fun useModeration(moderation: ScoreModeration) {
+        if (this.moderation == null) this.moderation = moderation
+    }
+
+    /**
+     * An admin's [action] on [entry]'s score. Does nothing for a score the server doesn't have, or when
+     * not an admin (the server refuses a non-admin anyway). Failures show in [moderationProblem].
+     */
+    fun moderate(entry: ScoreBoardEntry, action: ReviewAction, scope: CoroutineScope = viewModelScope) {
+        val moderation = moderation ?: return
+        val id = entry.id ?: return
+        if (!isAdmin) return
+        moderationProblem = null
+        scope.launch {
+            try {
+                moderation.apply(id, action)
+            } catch (e: java.io.IOException) {
+                moderationProblem = e.message ?: "Couldn't do that"
+            }
+        }
+    }
+
+    /** How to ask the server whether the signed-in account is an admin. Only the first call counts. */
+    fun useAdminCheck(check: suspend () -> Boolean) {
+        if (adminCheck == null) adminCheck = check
+    }
 
     private var auth: AuthRepository? = null
     private var profileSync: ProfileSync? = null
@@ -184,8 +225,19 @@ class LocalScoreBoardViewModel : ViewModel(){
                 showScores()
                 // Also catches up on a profile change that couldn't be sent last time.
                 if (account.syncs) pushProfile(delayMs = 0)
+                checkAdmin(account)
             }
         }
+    }
+
+    private fun checkAdmin(account: Account) {
+        val check = adminCheck
+        val scope = authScope
+        if (!account.syncs || check == null || scope == null) {
+            isAdmin = false
+            return
+        }
+        scope.launch { isAdmin = runCatching { check() }.getOrDefault(false) }
     }
 
     /** Signs in with the ID token [pick] gets from Google. A cancelled picker isn't an error. */
