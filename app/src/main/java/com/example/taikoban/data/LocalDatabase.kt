@@ -161,6 +161,10 @@ interface ScoreDao {
     @Query("UPDATE scores SET synced = 1, verification = :verification, proofPath = NULL WHERE id = :id")
     suspend fun markSynced(id: String, verification: String)
 
+    /** The account is gone: everything the server had is gone, so it all waits to be sent again, unverified. */
+    @Query("UPDATE scores SET synced = 0, verification = 'UNVERIFIED', proofPath = NULL WHERE synced = 1")
+    suspend fun forgetServer()
+
     /** A score the server no longer has. */
     @Query("DELETE FROM scores WHERE id = :id AND synced = 1")
     suspend fun deleteSynced(id: String)

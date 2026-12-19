@@ -40,6 +40,8 @@ android {
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"${supabaseSetting("SUPABASE_PUBLISHABLE_KEY")}\"")
         // Public by design: it names the app to Google, it doesn't grant anything.
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${supabaseSetting("GOOGLE_WEB_CLIENT_ID")}\"")
+        // Where the privacy policy is published (public by nature). Blank hides the link in the app.
+        buildConfigField("String", "PRIVACY_POLICY_URL", "\"${supabaseSetting("PRIVACY_POLICY_URL")}\"")
         vectorDrawables {
             useSupportLibrary = true
         }

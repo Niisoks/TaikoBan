@@ -11,6 +11,8 @@ import com.example.taikoban.data.Account
 import com.example.taikoban.data.AuthRepository
 import com.example.taikoban.data.GoogleIdToken
 import com.example.taikoban.data.NoGoogleAccountException
+import com.example.taikoban.data.AccountDeletion
+import com.example.taikoban.data.DataExport
 import com.example.taikoban.data.ProfileSync
 import com.example.taikoban.data.ReviewAction
 import com.example.taikoban.data.ScoreModeration
@@ -46,6 +48,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import java.util.UUID
+
+/** How an account deletion or a data export is going. */
+sealed class PrivacyStatus {
+    object Idle : PrivacyStatus()
+    object Working : PrivacyStatus()
+    data class Failed(val message: String) : PrivacyStatus()
+}
 
 /** How the last sign-in attempt went. */
 sealed class SignInStatus {
@@ -94,6 +103,52 @@ class LocalScoreBoardViewModel : ViewModel(){
 
     private var adminCheck: (suspend () -> Boolean)? = null
     private var moderation: ScoreModeration? = null
+    private var deletion: AccountDeletion? = null
+    private var export: DataExport? = null
+
+    var deletionStatus by mutableStateOf<PrivacyStatus>(PrivacyStatus.Idle)
+        private set
+
+    var exportStatus by mutableStateOf<PrivacyStatus>(PrivacyStatus.Idle)
+        private set
+
+    /** How the account is deleted and its data exported. Only the first call counts. */
+    fun usePrivacy(deletion: AccountDeletion, export: DataExport) {
+        if (this.deletion != null) return
+        this.deletion = deletion
+        this.export = export
+    }
+
+    /** Deletes the account on the server and signs out. Your scores stay on this device. */
+    fun deleteAccount(scope: CoroutineScope = viewModelScope) {
+        val deletion = deletion ?: return
+        if (deletionStatus == PrivacyStatus.Working) return
+        deletionStatus = PrivacyStatus.Working
+        scope.launch {
+            deletionStatus = try {
+                deletion.delete()
+                PrivacyStatus.Idle
+            } catch (e: java.io.IOException) {
+                PrivacyStatus.Failed(e.message ?: "Couldn't delete the account")
+            }
+        }
+    }
+
+    /** Gets a copy of everything the server holds about you, as JSON text, and hands it to [onReady]. */
+    fun exportData(scope: CoroutineScope = viewModelScope, onReady: (String) -> Unit) {
+        val export = export ?: return
+        if (exportStatus == PrivacyStatus.Working) return
+        exportStatus = PrivacyStatus.Working
+        scope.launch {
+            exportStatus = try {
+                val json = export.build()
+                onReady(json)
+                PrivacyStatus.Idle
+            } catch (e: java.io.IOException) {
+                PrivacyStatus.Failed(e.message ?: "Couldn't get your data")
+            }
+        }
+    }
 
     /** Why the last admin action on a score didn't go through, until the next one. */
     var moderationProblem by mutableStateOf<String?>(null)

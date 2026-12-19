@@ -23,7 +23,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.taikoban.objects.DifficultyLevel
+import com.example.taikoban.data.AccountDeletion
 import com.example.taikoban.data.AdminRepository
+import com.example.taikoban.data.DataExport
+import com.example.taikoban.data.RoomAccountStore
 import com.example.taikoban.data.RoomModerationStore
 import com.example.taikoban.data.ScoreModeration
 import com.example.taikoban.data.Backend
@@ -73,6 +76,10 @@ class MainActivity : ComponentActivity() {
         )
         val admin = AdminRepository(backend.api, backend.auth)
         scoreBoardViewModel.useAdminCheck(admin::isAdmin)
+        scoreBoardViewModel.usePrivacy(
+            AccountDeletion(backend.api, backend.auth, RoomAccountStore(database)),
+            DataExport(backend.api, backend.auth),
+        )
         scoreBoardViewModel.useModeration(ScoreModeration(admin, RoomModerationStore(database)))
         scoreBoardViewModel.useAuth(backend.auth, backend.profiles)
         // Signing in, and every launch while signed in, catches up on what's waiting and refreshes the boards.

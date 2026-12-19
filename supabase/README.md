@@ -58,6 +58,15 @@ approve verifies, decline removes the song. Admins can also correct any score fr
    every function, so there's nothing to configure and no key to copy anywhere.
 3. Sign in on the app with the admin account: the profile screen then shows an Admin panel.
 
+## Account deletion
+
+`functions/delete-account` deletes the caller's account: their photos (storage files can't be deleted from
+SQL), then the account itself, which cascades to their profile and scores. Songs they added stay, with no
+owner. It only ever deletes the caller (who they are comes from their own sign-in), and needs
+`{"confirm": true}`. Deploy with the JWT check on (the default): `supabase functions deploy delete-account`,
+or paste `functions/delete-account/index.ts` into the dashboard. The app's "Delete my account" button
+calls it.
+
 ## Deleting old proof photos (30 days)
 
 `functions/cleanup-photos` deletes photos no admin reviewed within 30 days and leaves those scores

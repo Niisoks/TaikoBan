@@ -17,7 +17,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -68,7 +71,10 @@ import com.example.taikoban.ui.taiko.festivalGround
 import com.example.taikoban.ui.taiko.label
 import com.example.taikoban.ui.taiko.tileColor
 import com.example.taikoban.viewModels.LocalScoreBoardViewModel
+import com.example.taikoban.viewModels.PrivacyStatus
 import com.example.taikoban.viewModels.SignInStatus
+import com.example.taikoban.ui.common.openUrl
+import com.example.taikoban.ui.common.shareDataExport
 import com.example.taikoban.BuildConfig
 import com.example.taikoban.data.Backend
 import com.example.taikoban.data.DemoMode
@@ -192,6 +198,7 @@ private fun AccountPanel(viewModel: LocalScoreBoardViewModel) {
                     .fillMaxWidth()
                     .testTag("signOut"),
             )
+            PrivacyControls(viewModel)
         } else if (DemoMode.active) {
             TaikoBody(stringResource(R.string.demoNoSignIn), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         } else {
@@ -221,6 +228,68 @@ private fun AccountPanel(viewModel: LocalScoreBoardViewModel) {
                 )
             }
         }
+        if (BuildConfig.PRIVACY_POLICY_URL.isNotBlank()) {
+            TaikoButton(
+                stringResource(R.string.privacyPolicy),
+                onClick = { openUrl(context, BuildConfig.PRIVACY_POLICY_URL) },
+                color = TaikoColors.Muted,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("privacyPolicy"),
+            )
+        }
+    }
+}
+
+/** Your data rights, for a signed-in account: a copy of what's held about you, and deleting the account. */
+@Composable
+private fun PrivacyControls(viewModel: LocalScoreBoardViewModel) {
+    val context = LocalContext.current
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    TaikoButton(
+        stringResource(R.string.exportData),
+        onClick = { viewModel.exportData { json -> shareDataExport(context, json) } },
+        enabled = viewModel.exportStatus != PrivacyStatus.Working,
+        color = TaikoColors.Teal,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("exportData"),
+    )
+    (viewModel.exportStatus as? PrivacyStatus.Failed)?.let {
+        TaikoBody(stringResource(R.string.exportFailed, it.message), color = TaikoColors.Error, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("exportError"))
+    }
+    if (!confirming) {
+        TaikoButton(
+            stringResource(R.string.deleteAccount),
+            onClick = { confirming = true },
+            color = TaikoColors.Don,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("deleteAccount"),
+        )
+    } else {
+        TaikoBody(stringResource(R.string.deleteAccountAsk), color = TaikoColors.Error, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TaikoButton(
+                stringResource(R.string.deleteAccountYes),
+                onClick = { confirming = false; viewModel.deleteAccount() },
+                enabled = viewModel.deletionStatus != PrivacyStatus.Working,
+                color = TaikoColors.Don,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("deleteAccountConfirm"),
+            )
+            TaikoButton(
+                stringResource(R.string.keepAccount),
+                onClick = { confirming = false },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("deleteAccountCancel"),
+            )
+        }
+    }
+    (viewModel.deletionStatus as? PrivacyStatus.Failed)?.let {
+        TaikoBody(stringResource(R.string.deleteAccountFailed, it.message), color = TaikoColors.Error, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("deleteError"))
     }
 }
 
