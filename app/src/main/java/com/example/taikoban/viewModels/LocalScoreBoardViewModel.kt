@@ -12,6 +12,7 @@ import com.example.taikoban.data.AuthRepository
 import com.example.taikoban.data.GoogleIdToken
 import com.example.taikoban.data.NoGoogleAccountException
 import com.example.taikoban.data.AccountDeletion
+import com.example.taikoban.data.Catalogue
 import com.example.taikoban.data.DataExport
 import com.example.taikoban.data.ProfileSync
 import com.example.taikoban.data.ReviewAction
@@ -27,6 +28,7 @@ import com.example.taikoban.data.ProfileStore
 import com.example.taikoban.data.SavedScore
 import com.example.taikoban.data.ScoreStore
 import com.example.taikoban.data.SongStore
+import com.example.taikoban.objects.Game
 import com.example.taikoban.objects.Genre
 import com.example.taikoban.objects.MAX_NAME_LENGTH
 import com.example.taikoban.objects.MochiLook
@@ -254,6 +256,30 @@ class LocalScoreBoardViewModel : ViewModel(){
     /** Everyone else's plays: placeholders until the first download from the server has anything. */
     private val othersBoard: List<ScoreBoardSong> = generateTestScoreBoard()
 
+    /** The big song catalogue, once it has loaded (off the main thread): every game and the songs that aren't in the hand-made list. */
+    private var catalogue: Catalogue? = null
+    private var catalogueBoards: List<ScoreBoardSong> = emptyList()
+
+    /** Every Taiko game the catalogue knows, oldest first; what [Song.game] and [Song.games] point at. */
+    var games by mutableStateOf<List<Game>>(emptyList())
+        private set
+
+    /**
+     * Adds [catalogue]'s songs to the list, with no scores on them. The few songs listed by hand keep their
+     * ids and placeholder plays and just gain their games. Only the first call counts.
+     */
+    fun useCatalogue(catalogue: Catalogue) {
+        if (this.catalogue != null) return
+        this.catalogue = catalogue
+        val byHand = builtInSongs().mapTo(HashSet()) { it.uid }
+        catalogueBoards = catalogue.songs.filter { it.uid !in byHand }.map { ScoreBoardSong(it, mutableListOf()) }
+        games = catalogue.games
+        showScores()
+    }
+
+    /** A hand-made song with the games the catalogue knows it from. */
+    private fun Song.withGames(): Song = catalogue?.find(uid)?.let { copy(game = it.game, games = it.games) } ?: this
+
     /** What was downloaded from the server (other players only). Empty until signed in and synced. */
     private var remotePlays: List<RemotePlay> = emptyList()
 
@@ -436,7 +462,9 @@ class LocalScoreBoardViewModel : ViewModel(){
         pendingScores.value = yourScores.items.filter { it.verification == Verification.PENDING }
         val yours = yourScores.items.groupBy { it.songUid }
         val added = addedSongs.items.map { ScoreBoardSong(it, mutableListOf()) }
-        val others = if (remoteDownloaded) downloadedBoard() else othersBoard
+        // Downloaded plays cover the catalogue's songs too; the placeholder plays only exist for the hand-made ones.
+        val base = if (remoteDownloaded) downloadedBoard() else othersBoard + catalogueBoards
+        val others = base.map { it.copy(song = it.song.withGames()) }
         scoreBoard.value = (others + added).sortedBy { it.song.genre }.map { board ->
             val shown = board.scoreBoardEntries.filter { includeUnverified || it.verification == Verification.VERIFIED }
             val plays = yours[board.song.uid].orEmpty()
@@ -477,7 +505,10 @@ class LocalScoreBoardViewModel : ViewModel(){
     /** The built-in songs with the downloaded plays on them. */
     private fun downloadedBoard(): List<ScoreBoardSong> {
         val bySong = remotePlays.groupBy { it.songUid }
-        return builtInSongs().map { song -> ScoreBoardSong(song, bySong[song.uid].orEmpty().map { it.entry }.toMutableList()) }
+        // Hand-made songs, with the catalogue's after them: their plays are in the same downloaded list.
+        return (builtInSongs() + catalogueBoards.map { it.song }).map { song ->
+            ScoreBoardSong(song, bySong[song.uid].orEmpty().map { it.entry }.toMutableList())
+        }
     }
 
     fun generateTestScoreBoard(): List<ScoreBoardSong> {

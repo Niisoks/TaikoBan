@@ -37,7 +37,11 @@ class OcrSamplesTest {
             .mapNotNull { expected.getJSONObject(it).optJSONObject("screen")?.optString("title") }
             .filter { it.isNotEmpty() }
             .plus(LocalScoreBoardViewModel().scoreBoard.value.map { it.song.jpName })
+            // -e withCatalogue true: the whole song catalogue as candidate titles, to see what a big list costs (time, blanks).
+            .plus(if (InstrumentationRegistry.getArguments().getString("withCatalogue") == "true")
+                com.example.taikoban.data.Catalogue.load(target.assets).songs.map { it.jpName }.filter { it.isNotBlank() } else emptyList())
             .toList().distinct()
+        Log.i(TAG, "candidate titles: ${titles.size}")
         var screenCorrect = 0
         var screenBlank = 0
         var screenTotal = 0

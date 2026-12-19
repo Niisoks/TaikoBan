@@ -50,7 +50,14 @@ data class Song(
     val genre: Genre,
     /** The built-in songs are verified; ones players add aren't until an admin checks them. */
     val verification: Verification = Verification.VERIFIED,
+    /** The id of the game the song first appeared in (see [Game]); blank for songs players add. */
+    val game: String = "",
+    /** Every game the song is in, oldest first, for filtering the list by game. [game] is the first. */
+    val games: List<String> = emptyList(),
 )
+
+/** One Taiko game or version: what [Song.game] and [Song.games] point at. */
+data class Game(val id: String, val name: String)
 
 enum class PeripheralType {
     DRUM,

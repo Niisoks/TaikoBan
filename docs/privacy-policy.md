@@ -50,6 +50,11 @@ days, or when you delete your account.
 **Admins** are the people who run TaikoBan. They can see proof photos and the scores and songs players
 submit, and can verify, un-verify or delete scores and songs.
 
+## The song list
+
+The list of songs in the app (titles, artists, genres and star ratings) isn't about you: it comes from the
+song lists compiled by [Taiko Time](https://taikotime.blogspot.com/), and is bundled in the app.
+
 ## Where it's kept, and who helps us run it
 
 - **Supabase** stores the account, profile, scores, songs and photos, in a data centre in Frankfurt,

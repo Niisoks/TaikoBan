@@ -172,6 +172,7 @@ fun ProfileScreen(navController: NavController, viewModel: LocalScoreBoardViewMo
                 GenresPanel(stats)
                 BestPlacesPanel(stats, ::openBoard)
                 RecentPlaysPanel(stats, ::openBoard)
+                CreditsPanel()
                 // Debug builds only, and not while device tests run.
                 if (BuildConfig.DEBUG && (!OfflineOnly.enabled || DemoMode.active)) DemoPanel()
             }
@@ -328,6 +329,23 @@ private fun PendingPanel(viewModel: LocalScoreBoardViewModel) {
                 textAlign = TextAlign.Center,
             )
         }
+    }
+}
+
+/** Who the song list comes from, and whose game this is. */
+@Composable
+private fun CreditsPanel() {
+    val context = LocalContext.current
+    TaikoPanel(stringResource(R.string.credits), TaikoColors.Green, modifier = Modifier.testTag("creditsPanel")) {
+        TaikoBody(stringResource(R.string.creditsText), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        TaikoButton(
+            stringResource(R.string.creditsOpen),
+            onClick = { openUrl(context, "https://taikotime.blogspot.com/") },
+            color = TaikoColors.Green,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("creditsOpen"),
+        )
     }
 }
 

@@ -255,6 +255,9 @@
     <string name="searchSongsHint">Title, artist or series</string>
     <string name="closeSearch">Close search</string>
     <string name="noSongsMatch">No songs match that.</string>
+    <string name="credits">Credits</string>
+    <string name="creditsText">The song list (titles, artists, genres and star ratings for every Taiko game) comes from the song lists compiled by Taiko Time. Taiko no Tatsujin and everything in it belongs to Bandai Namco: TaikoBan is a fan-made app and isn\'t connected to them.</string>
+    <string name="creditsOpen">Visit Taiko Time</string>
     <string name="account">Account</string>
     <string name="signInWithGoogle">Sign in with Google</string>
     <string name="signInExplainer">Sign in (16 and over) to put your name, mochi and scores on the public leaderboards. We keep an account id, not your email. Everything still works without signing in.</string>

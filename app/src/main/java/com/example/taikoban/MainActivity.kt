@@ -30,6 +30,8 @@ import androidx.navigation.navArgument
 import com.example.taikoban.objects.DifficultyLevel
 import com.example.taikoban.data.AccountDeletion
 import com.example.taikoban.data.AdminRepository
+import com.example.taikoban.data.Catalogue
+import com.example.taikoban.data.DataSpace
 import com.example.taikoban.data.DataExport
 import com.example.taikoban.data.RoomAccountStore
 import com.example.taikoban.data.RoomModerationStore
@@ -57,7 +59,9 @@ import com.example.taikoban.ui.NavLocation
 import com.example.taikoban.ui.common.NoticeDialog
 import com.example.taikoban.viewModels.LocalScoreBoardViewModel
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.opencv.android.OpenCVLoader
 
 class MainActivity : ComponentActivity() {
@@ -99,6 +103,14 @@ class MainActivity : ComponentActivity() {
             backend.auth.account.collect { if (it.syncs) requestSync() }
         }
         SyncScheduler.keepFresh(this)
+        // The big song list loads in the background (it's about 2,800 songs). Device tests run without it, so their
+        // song list stays the small fixed one.
+        if (DataSpace.suffix != "-test") {
+            lifecycleScope.launch {
+                val catalogue = withContext(Dispatchers.Default) { runCatching { Catalogue.load(assets) }.getOrNull() }
+                catalogue?.let(scoreBoardViewModel::useCatalogue)
+            }
+        }
         // Tells the player how each sync went, while the app is on screen (not from the background job).
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
